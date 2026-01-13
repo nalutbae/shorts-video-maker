@@ -1,11 +1,9 @@
-import pytest
-import numpy as np
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.utils.video_utils import get_video_info, get_output_path
+from src.utils.video_utils import get_output_path
 
 
 class TestVideoUtils:

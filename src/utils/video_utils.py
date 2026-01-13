@@ -1,6 +1,6 @@
-import cv2
 import logging
-from typing import Optional, Tuple
+
+import cv2
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def save_video(
     frames: list,
     output_path: str,
     fps: float,
-    frame_size: Tuple[int, int],
+    frame_size: tuple[int, int],
     codec: str = "mp4v",
 ) -> None:
     fourcc = cv2.VideoWriter_fourcc(*codec)

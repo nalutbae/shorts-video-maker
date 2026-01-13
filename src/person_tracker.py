@@ -1,8 +1,8 @@
+import logging
+
 import cv2
 import numpy as np
-from typing import List, Optional, Tuple
 from ultralytics import YOLO
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class PersonTracker:
         self.confidence_threshold = confidence_threshold
         self.tracker_history = {}
 
-    def detect_persons(self, frame: np.ndarray) -> List[dict]:
+    def detect_persons(self, frame: np.ndarray) -> list[dict]:
         results = self.model(frame, verbose=False)
         persons = []
 
@@ -34,7 +34,7 @@ class PersonTracker:
 
     def track_persons(
         self, frame: np.ndarray, frame_idx: int
-    ) -> List[dict]:
+    ) -> list[dict]:
         persons = self.detect_persons(frame)
         tracked_persons = []
 
@@ -78,20 +78,22 @@ class PersonTracker:
 
         return best_match_id
 
-    def get_person_bbox(self, tracked_persons: List[dict], person_id: int) -> Optional[Tuple[int, int, int, int]]:
+    def get_person_bbox(
+        self, tracked_persons: list[dict], person_id: int
+    ) -> tuple[int, int, int, int] | None:
         for person in tracked_persons:
             if person["track_id"] == person_id:
                 return tuple(person["bbox"])
         return None
 
-    def get_all_track_ids(self) -> List[int]:
+    def get_all_track_ids(self) -> list[int]:
         return list(self.tracker_history.keys())
 
     def reset_tracker(self):
         self.tracker_history = {}
 
     def visualize_tracks(
-        self, frame: np.ndarray, tracked_persons: List[dict]
+        self, frame: np.ndarray, tracked_persons: list[dict]
     ) -> np.ndarray:
         vis_frame = frame.copy()
         for person in tracked_persons:

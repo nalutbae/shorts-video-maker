@@ -1,7 +1,7 @@
+import logging
+
 import cv2
 import numpy as np
-from typing import Tuple, Optional
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -14,62 +14,104 @@ class VideoCropper:
     def calculate_crop_region(
         self,
         frame: np.ndarray,
-        person_bbox: Tuple[int, int, int, int],
+        person_bbox: tuple[int, int, int, int],
         frame_idx: int = 0,
-    ) -> Tuple[int, int, int, int]:
+    ) -> tuple[int, int, int, int]:
         frame_height, frame_width = frame.shape[:2]
-        original_aspect_ratio = frame_width / frame_height
 
         x1, y1, x2, y2 = person_bbox
         person_width = x2 - x1
         person_height = y2 - y1
-        person_center_x = (x1 + x2) / 2
-        person_center_y = (y1 + y2) / 2
+
+        target_aspect_ratio = self.output_width / self.output_height
 
         crop_width = int(person_width * 3)
-        crop_height = int(crop_width / original_aspect_ratio)
+        crop_height = int(crop_width / target_aspect_ratio)
 
-        person_full_height = person_height
-        if crop_height < person_full_height:
-            scale_factor = person_full_height / crop_height
+        if crop_height < person_height:
+            scale_factor = person_height / crop_height
             crop_height = int(crop_height * scale_factor)
             crop_width = int(crop_width * scale_factor)
 
+        person_center_x = (x1 + x2) / 2
         crop_x = int(person_center_x - crop_width / 2)
-        crop_y = int(person_center_y - crop_height / 3)
+
+        crop_y = int(y1)
+
+        crop_width = max(1, min(crop_width, frame_width))
+        crop_height = max(1, min(crop_height, frame_height))
 
         crop_x = max(0, min(crop_x, frame_width - crop_width))
         crop_y = max(0, min(crop_y, frame_height - crop_height))
 
-        if crop_x < 0:
-            crop_x = 0
-        if crop_y < 0:
-            crop_y = 0
-        if crop_x + crop_width > frame_width:
-            crop_x = frame_width - crop_width
-        if crop_y + crop_height > frame_height:
-            crop_y = frame_height - crop_height
+        crop_width = min(crop_width, frame_width - crop_x)
+        crop_height = min(crop_height, frame_height - crop_y)
 
         return crop_x, crop_y, crop_width, crop_height
+
+    def pad_to_output_size(
+        self,
+        scaled_crop: np.ndarray,
+        crop_width: int,
+        crop_height: int,
+    ) -> np.ndarray:
+        scale_x = self.output_width / crop_width
+        scale_y = self.output_height / crop_height
+        uniform_scale = min(scale_x, scale_y)
+
+        scaled_width = int(crop_width * uniform_scale)
+        scaled_height = int(crop_height * uniform_scale)
+
+        resized_crop = cv2.resize(
+            scaled_crop,
+            (scaled_width, scaled_height),
+            interpolation=cv2.INTER_LINEAR,
+        )
+
+        canvas = np.zeros(
+            (self.output_height, self.output_width, 3), dtype=np.uint8
+        )
+
+        pad_left = (self.output_width - scaled_width) // 2
+        pad_top = (self.output_height - scaled_height) // 2
+
+        canvas[
+            pad_top : pad_top + scaled_height,
+            pad_left : pad_left + scaled_width,
+        ] = resized_crop
+
+        logger.debug(
+            f"Uniform scale: {uniform_scale:.4f}, "
+            f"Padding: top={pad_top}, left={pad_left}"
+        )
+
+        scale_x_check = scaled_width / crop_width
+        scale_y_check = scaled_height / crop_height
+        scale_diff = abs(scale_x_check - scale_y_check)
+
+        if scale_diff > 0.01:
+            logger.error(
+                f"Non-uniform scaling detected! "
+                f"scale_x: {scale_x_check:.4f}, scale_y: {scale_y_check:.4f}, "
+                f"diff: {scale_diff:.4f}"
+            )
+
+        return canvas
 
     def crop_frame(
         self,
         frame: np.ndarray,
-        crop_region: Tuple[int, int, int, int],
+        crop_region: tuple[int, int, int, int],
     ) -> np.ndarray:
         crop_x, crop_y, crop_width, crop_height = crop_region
         cropped = frame[crop_y : crop_y + crop_height, crop_x : crop_x + crop_width]
 
-        resized = cv2.resize(
-            cropped, (self.output_width, self.output_height), interpolation=cv2.INTER_LINEAR
-        )
-
-        return resized
+        return self.pad_to_output_size(cropped, crop_width, crop_height)
 
     def process_frame(
         self,
         frame: np.ndarray,
-        person_bbox: Tuple[int, int, int, int],
+        person_bbox: tuple[int, int, int, int],
         frame_idx: int = 0,
     ) -> np.ndarray:
         crop_region = self.calculate_crop_region(frame, person_bbox, frame_idx)
@@ -77,8 +119,8 @@ class VideoCropper:
 
     def verify_full_body_visibility(
         self,
-        person_bbox: Tuple[int, int, int, int],
-        crop_region: Tuple[int, int, int, int],
+        person_bbox: tuple[int, int, int, int],
+        crop_region: tuple[int, int, int, int],
     ) -> bool:
         crop_x, crop_y, crop_width, crop_height = crop_region
         x1, y1, x2, y2 = person_bbox
@@ -88,26 +130,68 @@ class VideoCropper:
 
         return in_crop_x and in_crop_y
 
+    def validate_geometry_preservation(
+        self,
+        original_crop: np.ndarray,
+        output_frame: np.ndarray,
+    ) -> bool:
+        crop_aspect = original_crop.shape[1] / original_crop.shape[0]
+        crop_width = original_crop.shape[1]
+        crop_height = original_crop.shape[0]
+
+        scale_x = self.output_width / crop_width
+        scale_y = self.output_height / crop_height
+        uniform_scale = min(scale_x, scale_y)
+
+        expected_scaled_width = int(crop_width * uniform_scale)
+        expected_scaled_height = int(crop_height * uniform_scale)
+
+        if expected_scaled_width == self.output_width:
+            output_crop_width = self.output_width
+            output_crop_height = expected_scaled_height
+        else:
+            output_crop_width = expected_scaled_width
+            output_crop_height = self.output_height
+
+        output_crop_aspect = output_crop_width / output_crop_height
+
+        aspect_ratio_diff = abs(crop_aspect - output_crop_aspect)
+        is_valid = aspect_ratio_diff < 0.01
+
+        if not is_valid:
+            logger.error(
+                f"Geometry violation detected! "
+                f"Original aspect: {crop_aspect:.4f}, "
+                f"Output crop aspect: {output_crop_aspect:.4f}, "
+                f"Diff: {aspect_ratio_diff:.4f}"
+            )
+
+        return is_valid
+
     def smooth_crop_region(
         self,
-        current_crop: Tuple[int, int, int, int],
-        previous_crop: Optional[Tuple[int, int, int, int]],
+        current_crop: tuple[int, int, int, int],
+        previous_crop: tuple[int, int, int, int] | None,
         smoothing_factor: float = 0.3,
-    ) -> Tuple[int, int, int, int]:
+    ) -> tuple[int, int, int, int]:
         if previous_crop is None:
             return current_crop
 
         smooth_x = int(
-            previous_crop[0] * (1 - smoothing_factor) + current_crop[0] * smoothing_factor
+            previous_crop[0] * (1 - smoothing_factor)
+            + current_crop[0] * smoothing_factor
         )
         smooth_y = int(
-            previous_crop[1] * (1 - smoothing_factor) + current_crop[1] * smoothing_factor
+            previous_crop[1] * (1 - smoothing_factor)
+            + current_crop[1] * smoothing_factor
         )
         smooth_width = int(
-            previous_crop[2] * (1 - smoothing_factor) + current_crop[2] * smoothing_factor
+            previous_crop[2] * (1 - smoothing_factor)
+            + current_crop[2] * smoothing_factor
         )
         smooth_height = int(
-            previous_crop[3] * (1 - smoothing_factor) + current_crop[3] * smoothing_factor
+            previous_crop[3] * (1 - smoothing_factor)
+            + current_crop[3] * smoothing_factor
         )
 
         return (smooth_x, smooth_y, smooth_width, smooth_height)
@@ -115,7 +199,7 @@ class VideoCropper:
     def visualize_crop(
         self,
         frame: np.ndarray,
-        crop_region: Tuple[int, int, int, int],
+        crop_region: tuple[int, int, int, int],
     ) -> np.ndarray:
         vis_frame = frame.copy()
         crop_x, crop_y, crop_width, crop_height = crop_region

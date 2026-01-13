@@ -1,11 +1,10 @@
 import cv2
 import logging
-from typing import Dict, List, Optional
-from pathlib import Path
+from typing import Dict, Optional
 
 from .person_tracker import PersonTracker
 from .video_cropper import VideoCropper
-from .utils.video_utils import load_video, get_video_info, save_video, get_output_path
+from .utils.video_utils import load_video, get_video_info, get_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -40,11 +39,12 @@ class VideoProcessor:
         video_info = get_video_info(cap)
         logger.info(f"Video info: {video_info}")
 
-        try:
-            person_videos: Dict[int, List] = {}
-            previous_crop_regions: Dict[int, Optional[tuple]] = {}
-            frame_idx = 0
+        video_writers: Dict[int, cv2.VideoWriter] = {}
+        person_frame_counts: Dict[int, int] = {}
+        previous_crop_regions: Dict[int, Optional[tuple]] = {}
+        frame_idx = 0
 
+        try:
             while cap.isOpened():
                 ret, frame = cap.read()
                 if not ret:
@@ -74,10 +74,24 @@ class VideoProcessor:
 
                     cropped_frame = self.video_cropper.crop_frame(frame, smoothed_crop)
 
-                    if person_id not in person_videos:
-                        person_videos[person_id] = []
-                    person_videos[person_id].append(cropped_frame)
+                    if person_id not in video_writers:
+                        output_path = get_output_path(
+                            video_path, person_id, output_dir
+                        )
+                        fourcc = int(
+                            cv2.VideoWriter_fourcc(*"H264")  # type: ignore
+                        )
+                        video_writers[person_id] = cv2.VideoWriter(
+                            output_path,
+                            fourcc,
+                            video_info["fps"],
+                            (self.output_width, self.output_height),
+                        )
+                        person_frame_counts[person_id] = 0
+                        logger.info(f"Created output for person {person_id}: {output_path}")
 
+                    video_writers[person_id].write(cropped_frame)
+                    person_frame_counts[person_id] += 1
                     previous_crop_regions[person_id] = smoothed_crop
 
                 frame_idx += 1
@@ -87,24 +101,23 @@ class VideoProcessor:
 
         finally:
             cap.release()
+            for writer in video_writers.values():
+                writer.release()
 
         output_paths = {}
-        for person_id, frames in person_videos.items():
-            if len(frames) < 10:
+        for person_id, frame_count in person_frame_counts.items():
+            if frame_count < 10:
                 logger.warning(
-                    f"Skipping person {person_id}: too few frames ({len(frames)})"
+                    f"Skipping person {person_id}: too few frames ({frame_count})"
                 )
                 continue
 
             output_path = get_output_path(video_path, person_id, output_dir)
-            save_video(
-                frames,
-                output_path,
-                fps=video_info["fps"],
-                frame_size=(self.output_width, self.output_height),
-            )
             output_paths[person_id] = output_path
-            logger.info(f"Saved video for person {person_id}: {output_path}")
+            logger.info(
+                f"Saved video for person {person_id}: {output_path} "
+                f"({frame_count} frames)"
+            )
 
         self.person_tracker.reset_tracker()
         return output_paths
@@ -117,9 +130,20 @@ class VideoProcessor:
     ) -> Optional[str]:
         cap = load_video(video_path)
         video_info = get_video_info(cap)
+        output_path = get_output_path(video_path, person_id, output_dir)
+
+        fourcc = int(
+            cv2.VideoWriter_fourcc(*"H264")  # type: ignore
+        )
+        writer = cv2.VideoWriter(
+            output_path,
+            fourcc,
+            video_info["fps"],
+            (self.output_width, self.output_height),
+        )
 
         try:
-            frames = []
+            frames = 0
             previous_crop = None
             frame_idx = 0
 
@@ -134,7 +158,9 @@ class VideoProcessor:
                 )
 
                 if person_bbox is None:
-                    logger.warning(f"Frame {frame_idx}: Person {person_id} not detected")
+                    logger.warning(
+                        f"Frame {frame_idx}: Person {person_id} not detected"
+                    )
                     frame_idx += 1
                     continue
 
@@ -147,24 +173,19 @@ class VideoProcessor:
                 )
 
                 cropped_frame = self.video_cropper.crop_frame(frame, smoothed_crop)
-                frames.append(cropped_frame)
+                writer.write(cropped_frame)
+                frames += 1
 
                 previous_crop = smoothed_crop
                 frame_idx += 1
 
         finally:
             cap.release()
+            writer.release()
 
-        if len(frames) < 10:
-            logger.warning(f"Too few frames ({len(frames)}) for person {person_id}")
+        if frames < 10:
+            logger.warning(f"Too few frames ({frames}) for person {person_id}")
             return None
 
-        output_path = get_output_path(video_path, person_id, output_dir)
-        save_video(
-            frames,
-            output_path,
-            fps=video_info["fps"],
-            frame_size=(self.output_width, self.output_height),
-        )
-
+        logger.info(f"Saved video for person {person_id}: {output_path} ({frames} frames)")
         return output_path
