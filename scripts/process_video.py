@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.video_processor import VideoProcessor
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Process videos to create person-centric vertical clips"
+    )
+    parser.add_argument(
+        "video_path",
+        type=str,
+        help="Path to input video file"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default="output",
+        help="Directory to save output videos (default: output)"
+    )
+    parser.add_argument(
+        "--person-id",
+        type=int,
+        default=None,
+        help="Process only specific person ID (default: process all persons)"
+    )
+    parser.add_argument(
+        "--width",
+        type=int,
+        default=1080,
+        help="Output video width (default: 1080)"
+    )
+    parser.add_argument(
+        "--height",
+        type=int,
+        default=1920,
+        help="Output video height (default: 1920)"
+    )
+    parser.add_argument(
+        "--confidence",
+        type=float,
+        default=0.5,
+        help="Person detection confidence threshold (default: 0.5)"
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose logging"
+    )
+
+    args = parser.parse_args()
+
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
+
+    if not Path(args.video_path).exists():
+        logger.error(f"Video file not found: {args.video_path}")
+        sys.exit(1)
+
+    logger.info(f"Starting video processing for: {args.video_path}")
+
+    processor = VideoProcessor(
+        output_width=args.width,
+        output_height=args.height,
+        confidence_threshold=args.confidence,
+    )
+
+    try:
+        if args.person_id is not None:
+            logger.info(f"Processing single person ID: {args.person_id}")
+            output_path = processor.process_single_person(
+                video_path=args.video_path,
+                person_id=args.person_id,
+                output_dir=args.output_dir,
+            )
+            if output_path:
+                logger.info(f"Successfully created: {output_path}")
+            else:
+                logger.error(f"Failed to process person {args.person_id}")
+                sys.exit(1)
+        else:
+            logger.info("Processing all detected persons")
+            output_paths = processor.process_video(
+                video_path=args.video_path,
+                output_dir=args.output_dir,
+            )
+            if output_paths:
+                logger.info(f"Successfully created {len(output_paths)} video(s)")
+                for person_id, path in output_paths.items():
+                    logger.info(f"  Person {person_id}: {path}")
+            else:
+                logger.warning("No persons detected or processed")
+                sys.exit(1)
+
+    except Exception as e:
+        logger.error(f"Error processing video: {e}", exc_info=True)
+        sys.exit(1)
+
+    logger.info("Processing complete!")
+
+
+if __name__ == "__main__":
+    main()
