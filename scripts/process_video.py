@@ -59,8 +59,29 @@ def main():
         action="store_true",
         help="Enable verbose logging"
     )
+    parser.add_argument(
+        "--enable-zoom",
+        action="store_true",
+        help="Enable camera zoom effect (default: disabled)"
+    )
+    parser.add_argument(
+        "--disable-zoom",
+        action="store_true",
+        help="Disable camera zoom effect, use fixed crop (default)"
+    )
+    parser.add_argument(
+        "--zoom-factor",
+        type=float,
+        default=3.0,
+        help="Zoom factor when enabled (default: 3.0)"
+    )
 
     args = parser.parse_args()
+
+    # Zoom 설정 결정
+    enable_zoom = args.enable_zoom
+    if args.disable_zoom:
+        enable_zoom = False
 
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
@@ -75,7 +96,12 @@ def main():
         output_width=args.width,
         output_height=args.height,
         confidence_threshold=args.confidence,
+        enable_zoom=enable_zoom,
+        zoom_factor=args.zoom_factor,
     )
+
+    zoom_mode = "Zoom mode" if enable_zoom else "Follow mode"
+    logger.info(f"Using {zoom_mode}")
 
     try:
         if args.person_id is not None:

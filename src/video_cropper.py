@@ -7,9 +7,24 @@ logger = logging.getLogger(__name__)
 
 
 class VideoCropper:
-    def __init__(self, output_width: int = 1080, output_height: int = 1920):
+    def __init__(
+        self,
+        output_width: int = 1080,
+        output_height: int = 1920,
+        enable_zoom: bool = False,
+        zoom_factor: float = 3.0,
+    ):
+        """
+        Args:
+            output_width: 출력 영상의 너비
+            output_height: 출력 영상의 높이
+            enable_zoom: True면 줌 효과 활성화, False면 고정 크기로 팔로우만
+            zoom_factor: 줌 효과 사용 시 사람 크기 대비 배율 (기본 3.0)
+        """
         self.output_width = output_width
         self.output_height = output_height
+        self.enable_zoom = enable_zoom
+        self.zoom_factor = zoom_factor
 
     def calculate_crop_region(
         self,
@@ -25,33 +40,44 @@ class VideoCropper:
 
         target_aspect_ratio = self.output_width / self.output_height
 
-        # 초기 crop 크기 계산
-        crop_width = int(person_width * 3)
-        crop_height = int(crop_width / target_aspect_ratio)
-
-        # person_height보다 작으면 스케일 조정
-        if crop_height < person_height:
-            scale_factor = person_height / crop_height
-            crop_height = int(crop_height * scale_factor)
-            crop_width = int(crop_width * scale_factor)
-
-        # 프레임 범위를 벗어나지 않도록 제한
-        if crop_width > frame_width:
-            crop_width = frame_width
+        if self.enable_zoom:
+            # Zoom 모드: 사람 크기에 따라 crop 크기가 변함
+            crop_width = int(person_width * self.zoom_factor)
             crop_height = int(crop_width / target_aspect_ratio)
-        
-        if crop_height > frame_height:
-            crop_height = frame_height
-            crop_width = int(crop_height * target_aspect_ratio)
-        
-        # 다시 한번 검증 (혹시 모를 경우 대비)
+
+            # person_height보다 작으면 스케일 조정
+            if crop_height < person_height:
+                scale_factor = person_height / crop_height
+                crop_height = int(crop_height * scale_factor)
+                crop_width = int(crop_width * scale_factor)
+
+            # 프레임 범위를 벗어나지 않도록 제한
+            if crop_width > frame_width:
+                crop_width = frame_width
+                crop_height = int(crop_width / target_aspect_ratio)
+
+            if crop_height > frame_height:
+                crop_height = frame_height
+                crop_width = int(crop_height * target_aspect_ratio)
+        else:
+            # Follow 모드: 고정된 crop 크기로 사람만 따라감
+            if frame_width / frame_height > target_aspect_ratio:
+                # 프레임이 더 넓은 경우: height를 기준으로
+                crop_height = frame_height
+                crop_width = int(crop_height * target_aspect_ratio)
+            else:
+                # 프레임이 더 좁은 경우: width를 기준으로
+                crop_width = frame_width
+                crop_height = int(crop_width / target_aspect_ratio)
+
+        # 프레임 범위를 벗어나지 않도록 최종 검증
         crop_width = min(crop_width, frame_width)
         crop_height = min(crop_height, frame_height)
 
         person_center_x = (x1 + x2) / 2
         person_center_y = (y1 + y2) / 2
 
-        # crop 영역의 중심 위치 계산
+        # crop 영역의 중심 위치 계산 (사람을 따라 움직임)
         crop_x = int(person_center_x - crop_width / 2)
         initial_crop_y = int(person_center_y - crop_height / 3)
 
@@ -60,12 +86,6 @@ class VideoCropper:
         crop_y = max(0, min(initial_crop_y, frame_height - crop_height))
 
         # 최종 검증
-        crop_width = max(1, min(crop_width, frame_width))
-        crop_height = max(1, min(crop_height, frame_height))
-
-        crop_x = max(0, min(crop_x, frame_width - crop_width))
-        crop_y = max(0, min(crop_y, frame_height - crop_height))
-
         if crop_x + crop_width > frame_width:
             crop_x = frame_width - crop_width
         if crop_y + crop_height > frame_height:

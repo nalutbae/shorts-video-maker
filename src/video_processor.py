@@ -15,6 +15,8 @@ class VideoProcessor:
         output_width: int = 1080,
         output_height: int = 1920,
         confidence_threshold: float = 0.5,
+        enable_zoom: bool = False,
+        zoom_factor: float = 3.0,
     ):
         self.output_width = output_width
         self.output_height = output_height
@@ -24,7 +26,10 @@ class VideoProcessor:
             confidence_threshold=confidence_threshold
         )
         self.video_cropper = VideoCropper(
-            output_width=output_width, output_height=output_height
+            output_width=output_width,
+            output_height=output_height,
+            enable_zoom=enable_zoom,
+            zoom_factor=zoom_factor,
         )
 
     def process_video(
@@ -88,7 +93,9 @@ class VideoProcessor:
                             (self.output_width, self.output_height),
                         )
                         person_frame_counts[person_id] = 0
-                        logger.info(f"Created output for person {person_id}: {output_path}")
+                        logger.info(
+                            f"Created output for person {person_id}: {output_path}"
+                        )
 
                     video_writers[person_id].write(cropped_frame)
                     person_frame_counts[person_id] += 1
@@ -184,8 +191,12 @@ class VideoProcessor:
             writer.release()
 
         if frames < 10:
-            logger.warning(f"Too few frames ({frames}) for person {person_id}")
+            logger.warning(
+                f"Too few frames ({frames}) for person {person_id}"
+            )
             return None
 
-        logger.info(f"Saved video for person {person_id}: {output_path} ({frames} frames)")
+        logger.info(
+            f"Saved video for person {person_id}: {output_path} ({frames} frames)"
+        )
         return output_path
