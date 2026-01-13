@@ -25,27 +25,51 @@ class VideoCropper:
 
         target_aspect_ratio = self.output_width / self.output_height
 
+        # 초기 crop 크기 계산
         crop_width = int(person_width * 3)
         crop_height = int(crop_width / target_aspect_ratio)
 
+        # person_height보다 작으면 스케일 조정
         if crop_height < person_height:
             scale_factor = person_height / crop_height
             crop_height = int(crop_height * scale_factor)
             crop_width = int(crop_width * scale_factor)
 
+        # 프레임 범위를 벗어나지 않도록 제한
+        if crop_width > frame_width:
+            crop_width = frame_width
+            crop_height = int(crop_width / target_aspect_ratio)
+        
+        if crop_height > frame_height:
+            crop_height = frame_height
+            crop_width = int(crop_height * target_aspect_ratio)
+        
+        # 다시 한번 검증 (혹시 모를 경우 대비)
+        crop_width = min(crop_width, frame_width)
+        crop_height = min(crop_height, frame_height)
+
         person_center_x = (x1 + x2) / 2
+        person_center_y = (y1 + y2) / 2
+
+        # crop 영역의 중심 위치 계산
         crop_x = int(person_center_x - crop_width / 2)
+        initial_crop_y = int(person_center_y - crop_height / 3)
 
-        crop_y = int(y1)
+        # 프레임 경계 내로 제한
+        crop_x = max(0, min(crop_x, frame_width - crop_width))
+        crop_y = max(0, min(initial_crop_y, frame_height - crop_height))
 
+        # 최종 검증
         crop_width = max(1, min(crop_width, frame_width))
         crop_height = max(1, min(crop_height, frame_height))
 
         crop_x = max(0, min(crop_x, frame_width - crop_width))
         crop_y = max(0, min(crop_y, frame_height - crop_height))
 
-        crop_width = min(crop_width, frame_width - crop_x)
-        crop_height = min(crop_height, frame_height - crop_y)
+        if crop_x + crop_width > frame_width:
+            crop_x = frame_width - crop_width
+        if crop_y + crop_height > frame_height:
+            crop_y = frame_height - crop_height
 
         return crop_x, crop_y, crop_width, crop_height
 
