@@ -99,11 +99,15 @@ class VideoCropper:
 
         # crop 영역의 중심 위치 계산 (사람을 따라 움직임)
         crop_x = int(person_center_x - crop_width / 2)
-        initial_crop_y = int(person_center_y - crop_height / 3)
+        
+        # 사람의 하단을 기준으로 crop 영역 배치 (발 아래 여백 최소화)
+        # person_bottom에서 crop_height의 85% 지점에 위치시킴 (머리 위 여백 확보)
+        person_bottom = y2
+        crop_y = int(person_bottom - crop_height * 0.90)
 
         # 프레임 경계 내로 제한
         crop_x = max(0, min(crop_x, frame_width - crop_width))
-        crop_y = max(0, min(initial_crop_y, frame_height - crop_height))
+        crop_y = max(0, min(crop_y, frame_height - crop_height))
 
         # 최종 검증
         if crop_x + crop_width > frame_width:
