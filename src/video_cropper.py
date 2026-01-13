@@ -13,18 +13,24 @@ class VideoCropper:
         output_height: int = 1920,
         enable_zoom: bool = False,
         zoom_factor: float = 3.0,
+        padding_ratio: float = 1.5,
     ):
         """
         Args:
             output_width: 출력 영상의 너비
             output_height: 출력 영상의 높이
             enable_zoom: True면 줌 효과 활성화, False면 고정 크기로 팔로우만
-            zoom_factor: 줌 효과 사용 시 사람 크기 대비 배율 (기본 3.0)
+            zoom_factor: 줌 효과 사용 시 사람 크기 대비 배율 (기본 3.0, 큰 값일수록 여백 많음)
+            padding_ratio: Follow 모드에서 사람 크기 대비 여백 비율 (기본 1.5, 작을수록 사람이 크게 보임)
+                          1.0 = 여백 없음 (사람이 화면 가득 참)
+                          1.5 = 적당한 여백 (권장)
+                          2.0 = 여백 많음
         """
         self.output_width = output_width
         self.output_height = output_height
         self.enable_zoom = enable_zoom
         self.zoom_factor = zoom_factor
+        self.padding_ratio = padding_ratio
 
     def calculate_crop_region(
         self,
@@ -55,20 +61,34 @@ class VideoCropper:
             if crop_width > frame_width:
                 crop_width = frame_width
                 crop_height = int(crop_width / target_aspect_ratio)
-
+            
             if crop_height > frame_height:
                 crop_height = frame_height
                 crop_width = int(crop_height * target_aspect_ratio)
         else:
-            # Follow 모드: 고정된 crop 크기로 사람만 따라감
-            if frame_width / frame_height > target_aspect_ratio:
-                # 프레임이 더 넓은 경우: height를 기준으로
-                crop_height = frame_height
-                crop_width = int(crop_height * target_aspect_ratio)
+            # Follow 모드: padding_ratio에 따라 crop 크기 결정
+            # 사람 크기 기준으로 여백 계산
+            desired_crop_width = int(person_width * self.padding_ratio)
+            desired_crop_height = int(person_height * self.padding_ratio)
+            
+            # aspect ratio를 맞추기 위해 조정
+            if desired_crop_width / desired_crop_height > target_aspect_ratio:
+                # 너비 기준으로 높이 조정
+                crop_width = desired_crop_width
+                crop_height = int(crop_width / target_aspect_ratio)
             else:
-                # 프레임이 더 좁은 경우: width를 기준으로
+                # 높이 기준으로 너비 조정
+                crop_height = desired_crop_height
+                crop_width = int(crop_height * target_aspect_ratio)
+            
+            # 프레임 범위를 벗어나지 않도록 제한
+            if crop_width > frame_width:
                 crop_width = frame_width
                 crop_height = int(crop_width / target_aspect_ratio)
+            
+            if crop_height > frame_height:
+                crop_height = frame_height
+                crop_width = int(crop_height * target_aspect_ratio)
 
         # 프레임 범위를 벗어나지 않도록 최종 검증
         crop_width = min(crop_width, frame_width)
