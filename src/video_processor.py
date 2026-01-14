@@ -1,6 +1,7 @@
 import cv2
 import logging
 from typing import Dict, Optional
+import gc
 
 from .person_tracker import PersonTracker
 from .video_cropper import VideoCropper
@@ -18,13 +19,20 @@ class VideoProcessor:
         enable_zoom: bool = False,
         zoom_factor: float = 3.0,
         padding_ratio: float = 1.4,
+        max_persons: int = 5,
+        iou_threshold: float = 0.6,
+        frame_skip: int = 0,
     ):
         self.output_width = output_width
         self.output_height = output_height
         self.confidence_threshold = confidence_threshold
+        self.max_persons = max_persons
+        self.frame_skip = frame_skip
 
         self.person_tracker = PersonTracker(
-            confidence_threshold=confidence_threshold
+            confidence_threshold=confidence_threshold,
+            max_persons=max_persons,
+            iou_threshold=iou_threshold,
         )
         self.video_cropper = VideoCropper(
             output_width=output_width,
@@ -41,6 +49,8 @@ class VideoProcessor:
         visualize: bool = False,
     ) -> Dict[int, str]:
         logger.info(f"Processing video: {video_path}")
+        logger.info(f"Max persons limit: {self.max_persons}")
+        logger.info(f"Frame skip: {self.frame_skip} (0 = process all frames)")
 
         cap = load_video(video_path)
         video_info = get_video_info(cap)
@@ -50,12 +60,17 @@ class VideoProcessor:
         person_frame_counts: Dict[int, int] = {}
         previous_crop_regions: Dict[int, Optional[tuple]] = {}
         frame_idx = 0
+        processed_frame_count = 0
 
         try:
             while cap.isOpened():
                 ret, frame = cap.read()
                 if not ret:
                     break
+
+                if self.frame_skip > 0 and frame_idx % (self.frame_skip + 1) != 0:
+                    frame_idx += 1
+                    continue
 
                 tracked_persons = self.person_tracker.track_persons(frame, frame_idx)
 
@@ -82,6 +97,13 @@ class VideoProcessor:
                     cropped_frame = self.video_cropper.crop_frame(frame, smoothed_crop)
 
                     if person_id not in video_writers:
+                        if len(video_writers) >= self.max_persons:
+                            logger.warning(
+                                f"Max persons limit ({self.max_persons}) reached, "
+                                f"skipping person {person_id}"
+                            )
+                            continue
+
                         output_path = get_output_path(
                             video_path, person_id, output_dir
                         )
@@ -104,14 +126,19 @@ class VideoProcessor:
                     previous_crop_regions[person_id] = smoothed_crop
 
                 frame_idx += 1
+                processed_frame_count += 1
 
-                if frame_idx % 30 == 0:
-                    logger.info(f"Processed {frame_idx} frames")
+                if processed_frame_count % 30 == 0:
+                    logger.info(f"Processed {processed_frame_count} frames")
+
+                if processed_frame_count % 100 == 0:
+                    gc.collect()
 
         finally:
             cap.release()
             for writer in video_writers.values():
                 writer.release()
+            gc.collect()
 
         output_paths = {}
         for person_id, frame_count in person_frame_counts.items():

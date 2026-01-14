@@ -81,6 +81,24 @@ def main():
         default=1.4,
         help="Padding ratio for person (default: 1.4)"
     )
+    parser.add_argument(
+        "--max-persons",
+        type=int,
+        default=5,
+        help="Maximum number of persons to track simultaneously (default: 5)"
+    )
+    parser.add_argument(
+        "--iou-threshold",
+        type=float,
+        default=0.6,
+        help="IoU threshold for filtering overlapping persons (default: 0.6)"
+    )
+    parser.add_argument(
+        "--frame-skip",
+        type=int,
+        default=0,
+        help="Skip every N frames (0 = process all frames, default: 0)"
+    )
 
     args = parser.parse_args()
 
@@ -104,7 +122,10 @@ def main():
         confidence_threshold=args.confidence,
         enable_zoom=enable_zoom,
         zoom_factor=args.zoom_factor,
-        padding_ratio=args.padding_ratio
+        padding_ratio=args.padding_ratio,
+        max_persons=args.max_persons,
+        iou_threshold=args.iou_threshold,
+        frame_skip=args.frame_skip,
     )
 
     zoom_mode = "Zoom mode" if enable_zoom else "Follow mode"
