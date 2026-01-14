@@ -75,6 +75,12 @@ def main():
         default=3.0,
         help="Zoom factor when enabled (default: 3.0)"
     )
+    parser.add_argument(
+        "--padding-ratio",
+        type=float,
+        default=1.4,
+        help="Padding ratio for person (default: 1.4)"
+    )
 
     args = parser.parse_args()
 
@@ -98,6 +104,7 @@ def main():
         confidence_threshold=args.confidence,
         enable_zoom=enable_zoom,
         zoom_factor=args.zoom_factor,
+        padding_ratio=args.padding_ratio
     )
 
     zoom_mode = "Zoom mode" if enable_zoom else "Follow mode"

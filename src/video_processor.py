@@ -17,6 +17,7 @@ class VideoProcessor:
         confidence_threshold: float = 0.5,
         enable_zoom: bool = False,
         zoom_factor: float = 3.0,
+        padding_ratio: float = 1.4,
     ):
         self.output_width = output_width
         self.output_height = output_height
@@ -30,6 +31,7 @@ class VideoProcessor:
             output_height=output_height,
             enable_zoom=enable_zoom,
             zoom_factor=zoom_factor,
+            padding_ratio=padding_ratio,
         )
 
     def process_video(

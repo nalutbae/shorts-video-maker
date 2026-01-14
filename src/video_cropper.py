@@ -13,7 +13,7 @@ class VideoCropper:
         output_height: int = 1920,
         enable_zoom: bool = False,
         zoom_factor: float = 3.0,
-        padding_ratio: float = 1.5,
+        padding_ratio: float = 1.4,
     ):
         """
         Args:
