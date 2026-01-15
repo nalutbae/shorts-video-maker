@@ -18,6 +18,11 @@ class PersonTracker:
         iou_threshold: float = 0.6,
         require_full_body: bool = False,
         min_body_height_ratio: float = 0.6,
+        active_track_window: int = 60,
+        max_missed_frames: int = 30,
+        cost_threshold: float = 80.0,
+        iou_weight: float = 0.6,
+        distance_weight: float = 0.4,
     ):
         self.model = YOLO(model_path)
         self.confidence_threshold = confidence_threshold
@@ -25,6 +30,11 @@ class PersonTracker:
         self.iou_threshold = iou_threshold
         self.require_full_body = require_full_body
         self.min_body_height_ratio = min_body_height_ratio
+        self.active_track_window = active_track_window
+        self.max_missed_frames = max_missed_frames
+        self.cost_threshold = cost_threshold
+        self.iou_weight = iou_weight
+        self.distance_weight = distance_weight
         self.tracker_history = {}
         self.next_track_id = 0
 
@@ -163,7 +173,7 @@ class PersonTracker:
         active_track_ids = [
             track_id
             for track_id, history in self.tracker_history.items()
-            if frame_idx - history["last_frame"] <= 30
+            if frame_idx - history["last_frame"] <= self.active_track_window
         ]
 
         cost_matrix = np.full((len(persons), len(active_track_ids)), 100.0)
@@ -175,7 +185,7 @@ class PersonTracker:
                 iou = self.calculate_iou(person["bbox"], history["bbox"])
                 distance = self.calculate_distance(person["bbox"], history["bbox"])
 
-                cost = (1 - iou) * 0.7 + distance * 0.3
+                cost = (1 - iou) * self.iou_weight + (distance / 500.0) * self.distance_weight
 
                 if iou > 0.3:
                     cost = cost * 0.5
@@ -189,7 +199,7 @@ class PersonTracker:
             row_ind, col_ind = linear_sum_assignment(cost_matrix)
 
             for person_idx, track_idx in zip(row_ind, col_ind):
-                if cost_matrix[person_idx, track_idx] < 50:
+                if cost_matrix[person_idx, track_idx] < self.cost_threshold:
                     person = persons[person_idx]
                     track_id = active_track_ids[track_idx]
                     tracked_persons.append({
@@ -233,7 +243,7 @@ class PersonTracker:
         for track_id in list(active_track_ids):
             if track_id in unmatched_track_indices:
                 self.tracker_history[track_id]["missed_frames"] += 1
-                if self.tracker_history[track_id]["missed_frames"] > 10:
+                if self.tracker_history[track_id]["missed_frames"] > self.max_missed_frames:
                     del self.tracker_history[track_id]
 
         return tracked_persons

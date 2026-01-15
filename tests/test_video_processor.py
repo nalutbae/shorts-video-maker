@@ -46,3 +46,13 @@ class TestVideoProcessor:
         )
         assert processor.person_tracker.require_full_body == True
         assert processor.person_tracker.min_body_height_ratio == 0.8
+
+    def test_init_with_tracking_params(self):
+        processor = VideoProcessor(
+            active_track_window=90,
+            max_missed_frames=45,
+            cost_threshold=85.0,
+        )
+        assert processor.person_tracker.active_track_window == 90
+        assert processor.person_tracker.max_missed_frames == 45
+        assert processor.person_tracker.cost_threshold == 85.0

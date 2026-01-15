@@ -110,6 +110,24 @@ def main():
         default=0.6,
         help="Minimum body height ratio for full body detection (default: 0.6)"
     )
+    parser.add_argument(
+        "--active-track-window",
+        type=int,
+        default=60,
+        help="Frames to keep track active when person is not detected (default: 60)"
+    )
+    parser.add_argument(
+        "--max-missed-frames",
+        type=int,
+        default=30,
+        help="Max missed frames before dropping track (default: 30)"
+    )
+    parser.add_argument(
+        "--cost-threshold",
+        type=float,
+        default=80.0,
+        help="Cost threshold for track assignment (default: 80.0, higher = looser matching)"
+    )
 
     args = parser.parse_args()
 
@@ -139,12 +157,19 @@ def main():
         frame_skip=args.frame_skip,
         require_full_body=args.require_full_body,
         min_body_height_ratio=args.min_body_height_ratio,
+        active_track_window=args.active_track_window,
+        max_missed_frames=args.max_missed_frames,
+        cost_threshold=args.cost_threshold,
     )
 
     if args.require_full_body:
         logger.info(
             f"Full body filtering enabled (min ratio: {args.min_body_height_ratio})"
         )
+    logger.info(
+        f"Tracking settings: active_window={args.active_track_window}, "
+        f"max_missed={args.max_missed_frames}, cost_threshold={args.cost_threshold}"
+    )
 
     zoom_mode = "Zoom mode" if enable_zoom else "Follow mode"
     logger.info(f"Using {zoom_mode}")

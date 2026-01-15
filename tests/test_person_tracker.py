@@ -156,6 +156,52 @@ class TestPersonTracker:
         assert tracker.require_full_body == True
         assert tracker.min_body_height_ratio == 0.7
 
+    def test_init_with_tracking_params(self):
+        tracker = PersonTracker(
+            active_track_window=100,
+            max_missed_frames=50,
+            cost_threshold=90.0,
+        )
+        assert tracker.active_track_window == 100
+        assert tracker.max_missed_frames == 50
+        assert tracker.cost_threshold == 90.0
+
+    def test_occlusion_persistence(self):
+        tracker = PersonTracker(
+            active_track_window=60,
+            max_missed_frames=30,
+        )
+
+        frame0_persons = [
+            {"bbox": [100, 100, 200, 300], "confidence": 0.9},
+        ]
+        results = tracker._initialize_new_tracks(frame0_persons, 0)
+        track_id = results[0]["track_id"]
+
+        frame1_persons = []
+        results = tracker._assign_track_ids(frame1_persons, 1)
+
+        assert len(results) == 0
+        assert track_id in tracker.tracker_history
+        assert tracker.tracker_history[track_id]["missed_frames"] == 1
+
+        for i in range(2, 30):
+            frame_persons = []
+            tracker._assign_track_ids(frame_persons, i)
+
+        assert track_id in tracker.tracker_history
+        assert tracker.tracker_history[track_id]["missed_frames"] == 29
+
+        frame30_persons = [
+            {"bbox": [120, 110, 220, 310], "confidence": 0.8},
+        ]
+        results = tracker._assign_track_ids(frame30_persons, 30)
+
+        assert len(results) >= 1
+        if len(results) > 0:
+            assert results[0]["track_id"] == track_id
+            assert tracker.tracker_history[track_id]["missed_frames"] == 0
+
     def test_filter_overlapping_persons(self):
         tracker = PersonTracker(iou_threshold=0.6)
 

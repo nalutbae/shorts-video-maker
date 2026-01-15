@@ -24,6 +24,9 @@ class VideoProcessor:
         frame_skip: int = 0,
         require_full_body: bool = False,
         min_body_height_ratio: float = 0.6,
+        active_track_window: int = 60,
+        max_missed_frames: int = 30,
+        cost_threshold: float = 80.0,
     ):
         self.output_width = output_width
         self.output_height = output_height
@@ -37,6 +40,9 @@ class VideoProcessor:
             iou_threshold=iou_threshold,
             require_full_body=require_full_body,
             min_body_height_ratio=min_body_height_ratio,
+            active_track_window=active_track_window,
+            max_missed_frames=max_missed_frames,
+            cost_threshold=cost_threshold,
         )
         self.video_cropper = VideoCropper(
             output_width=output_width,
