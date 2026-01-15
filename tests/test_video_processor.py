@@ -30,9 +30,19 @@ class TestVideoProcessor:
             confidence_threshold=0.7,
             max_persons=3,
             frame_skip=1,
+            require_full_body=True,
+            min_body_height_ratio=0.7,
         )
         assert processor.output_width == 720
         assert processor.output_height == 1280
         assert processor.confidence_threshold == 0.7
         assert processor.max_persons == 3
         assert processor.frame_skip == 1
+
+    def test_init_with_full_body_params(self):
+        processor = VideoProcessor(
+            require_full_body=True,
+            min_body_height_ratio=0.8,
+        )
+        assert processor.person_tracker.require_full_body == True
+        assert processor.person_tracker.min_body_height_ratio == 0.8

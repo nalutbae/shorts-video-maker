@@ -16,17 +16,22 @@ class PersonTracker:
         confidence_threshold: float = 0.5,
         max_persons: int = 5,
         iou_threshold: float = 0.6,
+        require_full_body: bool = False,
+        min_body_height_ratio: float = 0.6,
     ):
         self.model = YOLO(model_path)
         self.confidence_threshold = confidence_threshold
         self.max_persons = max_persons
         self.iou_threshold = iou_threshold
+        self.require_full_body = require_full_body
+        self.min_body_height_ratio = min_body_height_ratio
         self.tracker_history = {}
         self.next_track_id = 0
 
     def detect_persons(self, frame: np.ndarray) -> list[dict]:
         results = self.model(frame, verbose=False)
         persons = []
+        frame_height = frame.shape[0]
 
         for result in results:
             for box in result.boxes:
@@ -34,9 +39,18 @@ class PersonTracker:
                     class_id = int(box.cls)
                     if class_id == 0:
                         x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+                        bbox = [int(x1), int(y1), int(x2), int(y2)]
+                        person_height = y2 - y1
+                        body_height_ratio = person_height / frame_height
+
+                        if self.require_full_body:
+                            if body_height_ratio < self.min_body_height_ratio:
+                                continue
+
                         persons.append({
-                            "bbox": [int(x1), int(y1), int(x2), int(y2)],
+                            "bbox": bbox,
                             "confidence": float(box.conf),
+                            "body_height_ratio": float(body_height_ratio),
                         })
 
         gc.collect()

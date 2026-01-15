@@ -22,6 +22,8 @@ class VideoProcessor:
         max_persons: int = 5,
         iou_threshold: float = 0.6,
         frame_skip: int = 0,
+        require_full_body: bool = False,
+        min_body_height_ratio: float = 0.6,
     ):
         self.output_width = output_width
         self.output_height = output_height
@@ -33,6 +35,8 @@ class VideoProcessor:
             confidence_threshold=confidence_threshold,
             max_persons=max_persons,
             iou_threshold=iou_threshold,
+            require_full_body=require_full_body,
+            min_body_height_ratio=min_body_height_ratio,
         )
         self.video_cropper = VideoCropper(
             output_width=output_width,

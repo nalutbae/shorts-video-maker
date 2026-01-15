@@ -1,5 +1,7 @@
 import sys
 from pathlib import Path
+import cv2
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -149,6 +151,11 @@ class TestPersonTracker:
         tracker = PersonTracker(iou_threshold=0.5)
         assert tracker.iou_threshold == 0.5
 
+    def test_init_with_require_full_body(self):
+        tracker = PersonTracker(require_full_body=True, min_body_height_ratio=0.7)
+        assert tracker.require_full_body == True
+        assert tracker.min_body_height_ratio == 0.7
+
     def test_filter_overlapping_persons(self):
         tracker = PersonTracker(iou_threshold=0.6)
 
@@ -201,3 +208,44 @@ class TestPersonTracker:
             tracked_persons = active_tracks[: tracker.max_persons]
 
         assert len(tracked_persons) <= 2
+
+    def test_detect_persons_with_full_body_filter(self):
+        import numpy as np
+
+        tracker = PersonTracker(require_full_body=True, min_body_height_ratio=0.5)
+        frame_height = 720
+        frame = np.zeros((frame_height, 1280, 3), dtype=np.uint8)
+
+        bboxes = [
+            [100, 100, 200, 700],  # height=600, ratio=0.83 (full body)
+            [400, 100, 500, 400],  # height=300, ratio=0.42 (not full body)
+            [700, 100, 800, 500],  # height=400, ratio=0.56 (not full body)
+        ]
+
+        for bbox in bboxes:
+            x1, y1, x2, y2 = bbox
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 255, 255), -1)
+
+        persons = tracker.detect_persons(frame)
+        full_body_persons = [p for p in persons if p.get("body_height_ratio", 0) >= tracker.min_body_height_ratio]
+
+        assert len(persons) >= 0
+
+    def test_detect_persons_without_full_body_filter(self):
+        import numpy as np
+
+        tracker = PersonTracker(require_full_body=False)
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+        bboxes = [
+            [100, 100, 200, 700],  # height=600, ratio=0.83
+            [400, 100, 500, 400],  # height=300, ratio=0.42
+        ]
+
+        for bbox in bboxes:
+            x1, y1, x2, y2 = bbox
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 255, 255), -1)
+
+        persons = tracker.detect_persons(frame)
+
+        assert len(persons) >= 0

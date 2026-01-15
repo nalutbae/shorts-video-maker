@@ -99,6 +99,17 @@ def main():
         default=0,
         help="Skip every N frames (0 = process all frames, default: 0)"
     )
+    parser.add_argument(
+        "--require-full-body",
+        action="store_true",
+        help="Only track persons with full body visible (default: disabled)"
+    )
+    parser.add_argument(
+        "--min-body-height-ratio",
+        type=float,
+        default=0.6,
+        help="Minimum body height ratio for full body detection (default: 0.6)"
+    )
 
     args = parser.parse_args()
 
@@ -126,7 +137,14 @@ def main():
         max_persons=args.max_persons,
         iou_threshold=args.iou_threshold,
         frame_skip=args.frame_skip,
+        require_full_body=args.require_full_body,
+        min_body_height_ratio=args.min_body_height_ratio,
     )
+
+    if args.require_full_body:
+        logger.info(
+            f"Full body filtering enabled (min ratio: {args.min_body_height_ratio})"
+        )
 
     zoom_mode = "Zoom mode" if enable_zoom else "Follow mode"
     logger.info(f"Using {zoom_mode}")
