@@ -1,11 +1,15 @@
-import cv2
-import logging
-from typing import Dict, Optional
+"""Legacy single-pass processor (kept for comparison; see dance_pipeline)."""
+
+from __future__ import annotations
+
 import gc
+import logging
 
 from .person_tracker import PersonTracker
+from .progress import STAGE_LEGACY, ProgressCallback, report
+from .utils.ffmpeg_writer import VideoWriter
+from .utils.video_utils import get_output_path, get_video_info, load_video
 from .video_cropper import VideoCropper
-from .utils.video_utils import load_video, get_video_info, get_output_path
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +31,7 @@ class VideoProcessor:
         active_track_window: int = 60,
         max_missed_frames: int = 30,
         cost_threshold: float = 80.0,
+        model_path: str = "yolov8n.pt",
     ):
         self.output_width = output_width
         self.output_height = output_height
@@ -35,6 +40,7 @@ class VideoProcessor:
         self.frame_skip = frame_skip
 
         self.person_tracker = PersonTracker(
+            model_path=model_path,
             confidence_threshold=confidence_threshold,
             max_persons=max_persons,
             iou_threshold=iou_threshold,
@@ -57,7 +63,8 @@ class VideoProcessor:
         video_path: str,
         output_dir: str = "output",
         visualize: bool = False,
-    ) -> Dict[int, str]:
+        progress: ProgressCallback | None = None,
+    ) -> dict[int, str]:
         logger.info(f"Processing video: {video_path}")
         logger.info(f"Max persons limit: {self.max_persons}")
         logger.info(f"Frame skip: {self.frame_skip} (0 = process all frames)")
@@ -66,9 +73,9 @@ class VideoProcessor:
         video_info = get_video_info(cap)
         logger.info(f"Video info: {video_info}")
 
-        video_writers: Dict[int, cv2.VideoWriter] = {}
-        person_frame_counts: Dict[int, int] = {}
-        previous_crop_regions: Dict[int, Optional[tuple]] = {}
+        video_writers: dict[int, VideoWriter] = {}
+        person_frame_counts: dict[int, int] = {}
+        previous_crop_regions: dict[int, tuple | None] = {}
         frame_idx = 0
         processed_frame_count = 0
 
@@ -77,6 +84,7 @@ class VideoProcessor:
                 ret, frame = cap.read()
                 if not ret:
                     break
+                report(progress, STAGE_LEGACY, frame_idx + 1, video_info["frame_count"])
 
                 if self.frame_skip > 0 and frame_idx % (self.frame_skip + 1) != 0:
                     frame_idx += 1
@@ -114,15 +122,9 @@ class VideoProcessor:
                             )
                             continue
 
-                        output_path = get_output_path(
-                            video_path, person_id, output_dir
-                        )
-                        fourcc = int(
-                            cv2.VideoWriter_fourcc(*"H264")  # type: ignore
-                        )
-                        video_writers[person_id] = cv2.VideoWriter(
+                        output_path = get_output_path(video_path, person_id, output_dir)
+                        video_writers[person_id] = VideoWriter(
                             output_path,
-                            fourcc,
                             video_info["fps"],
                             (self.output_width, self.output_height),
                         )
@@ -173,17 +175,14 @@ class VideoProcessor:
         video_path: str,
         person_id: int,
         output_dir: str = "output",
-    ) -> Optional[str]:
+        progress: ProgressCallback | None = None,
+    ) -> str | None:
         cap = load_video(video_path)
         video_info = get_video_info(cap)
         output_path = get_output_path(video_path, person_id, output_dir)
 
-        fourcc = int(
-            cv2.VideoWriter_fourcc(*"H264")  # type: ignore
-        )
-        writer = cv2.VideoWriter(
+        writer = VideoWriter(
             output_path,
-            fourcc,
             video_info["fps"],
             (self.output_width, self.output_height),
         )
@@ -197,6 +196,7 @@ class VideoProcessor:
                 ret, frame = cap.read()
                 if not ret:
                     break
+                report(progress, STAGE_LEGACY, frame_idx + 1, video_info["frame_count"])
 
                 tracked_persons = self.person_tracker.track_persons(frame, frame_idx)
                 person_bbox = self.person_tracker.get_person_bbox(
@@ -230,9 +230,7 @@ class VideoProcessor:
             writer.release()
 
         if frames < 10:
-            logger.warning(
-                f"Too few frames ({frames}) for person {person_id}"
-            )
+            logger.warning(f"Too few frames ({frames}) for person {person_id}")
             return None
 
         logger.info(

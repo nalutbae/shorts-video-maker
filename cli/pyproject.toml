@@ -7,7 +7,7 @@ name = "shorts-video-maker"
 version = "0.1.0"
 description = "Automated vertical video shorts creation from input videos"
 authors = ["Your Name <your.email@example.com>"]
-readme = "AGENTS.md"
+readme = "README.md"
 packages = [{include = "src"}]
 include = ["src/config/*.yaml"]
 

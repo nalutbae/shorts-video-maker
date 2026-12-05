@@ -48,7 +48,8 @@ class SceneBuilder:
             if not full_body:
                 kp[KP_L_ANKLE:, 2] = 0.05
                 kp[11:15, 2] = 0.05
-            self.rows.append((f, track_id, bbox, 0.85, kp, colour_hist(colour)))
+            hist = colour if isinstance(colour, np.ndarray) else colour_hist(colour)
+            self.rows.append((f, track_id, bbox, 0.85, kp, hist))
         return self
 
     def build(self) -> SceneAnalysis:
@@ -120,6 +121,21 @@ class TestDancerSelection:
         cfg = SelectorConfig(num_dancers=2)
         dancers = DancerSelector(cfg).select(stage_with_audience().build())
         assert len(dancers) == 2
+
+    def test_num_dancers_does_not_steal_unselected_fragments(self):
+        # Under stage lighting the green dancer looks similar to the purple one
+        purple = colour_hist(20)
+        green = 0.75 * colour_hist(20) + 0.25 * colour_hist(40)
+        b = SceneBuilder(600)
+        b.add(1, range(600), cx=1200, feet_y=1700, height=1000, colour=3)
+        b.add(2, range(0, 400), cx=1900, feet_y=1700, height=1000, colour=purple)
+        b.add(9, range(420, 600), cx=1900, feet_y=1700, height=1000, colour=purple)
+        b.add(3, range(0, 300), cx=2600, feet_y=1700, height=1000, colour=green)
+        # short green fragment that falls exactly into purple's gap
+        b.add(8, range(402, 419), cx=2600, feet_y=1700, height=1000, colour=green)
+        cfg = SelectorConfig(num_dancers=2)
+        dancers = DancerSelector(cfg).select(b.build())
+        assert sorted(d.source_track_ids for d in dancers) == [[1], [2, 9]]
 
     def test_fragmented_track_is_stitched(self):
         b = SceneBuilder(300)

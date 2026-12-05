@@ -14,13 +14,13 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from .progress import STAGE_ANALYZE, ProgressCallback, report
 from .utils.video_utils import get_video_info, load_video
 
 logger = logging.getLogger(__name__)
@@ -224,7 +224,9 @@ class SceneAnalyzer:
 
     def settings(self) -> dict:
         return {
-            "model_path": self.model_path,
+            # file name only: the same model may live in different folders
+            # (CLI vs. GUI model directory) and the cache stays valid
+            "model_path": Path(self.model_path).name,
             "detection_conf": self.detection_conf,
             "imgsz": self.imgsz,
             "analysis_width": self.analysis_width,
@@ -235,9 +237,15 @@ class SceneAnalyzer:
     def analyze(
         self,
         video_path: str,
-        progress: Callable[[int, int], None] | None = None,
+        progress: ProgressCallback | None = None,
     ) -> SceneAnalysis:
-        """Detect and track all persons in ``video_path``."""
+        """Detect and track all persons in ``video_path``.
+
+        Args:
+            video_path: Input video.
+            progress: Optional ``progress(stage, done, total)`` callback; raise
+                :class:`~src.progress.ProcessingCancelled` from it to abort.
+        """
         model = self._load_model()
         cap = load_video(video_path)
         info = get_video_info(cap)
@@ -309,9 +317,8 @@ class SceneAnalyzer:
                         conf_l.append(float(confs[j]))
                         kpt_l.append(k.astype(np.float32))
 
-                if progress is not None:
-                    progress(idx, info["frame_count"])
-                elif len(analyzed) % 150 == 0:
+                report(progress, STAGE_ANALYZE, idx + 1, info["frame_count"])
+                if len(analyzed) % 150 == 0:
                     elapsed = time.time() - t0
                     logger.info(
                         f"Analysed {idx}/{info['frame_count']} frames "

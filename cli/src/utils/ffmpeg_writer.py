@@ -2,14 +2,25 @@
 
 Dance shorts are useless without the music, so the audio of the matching time
 range is copied from the source video. Falls back to OpenCV (no audio) when
-ffmpeg is not installed.
+no ffmpeg executable can be found.
+
+ffmpeg is looked up in this order:
+1. the ``SHORTS_FFMPEG`` environment variable,
+2. ``ffmpeg(.exe)`` next to the running executable (bundled Windows app),
+3. ``ffmpeg`` on ``PATH``,
+4. the binary shipped with the ``imageio-ffmpeg`` package (pip installable,
+   so Windows users do not need to install ffmpeg themselves).
 """
 
 from __future__ import annotations
 
+import functools
 import logging
+import os
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -17,8 +28,40 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 
+@functools.lru_cache(maxsize=1)
+def find_ffmpeg() -> str | None:
+    """Locate an ffmpeg executable (see module docstring), or None."""
+    env = os.environ.get("SHORTS_FFMPEG")
+    if env and Path(env).is_file():
+        return env
+    exe_name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    base_dirs = [Path(sys.executable).parent]
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        base_dirs.insert(0, Path(sys._MEIPASS))  # PyInstaller bundle
+    for base in base_dirs:
+        for cand in (base / exe_name, base / "ffmpeg" / exe_name):
+            if cand.is_file():
+                return str(cand)
+    on_path = shutil.which("ffmpeg")
+    if on_path:
+        return on_path
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
 def ffmpeg_available() -> bool:
-    return shutil.which("ffmpeg") is not None
+    return find_ffmpeg() is not None
+
+
+def _no_window_flags() -> int:
+    """Prevent a console window from flashing up on Windows GUI apps."""
+    if sys.platform == "win32":
+        return getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    return 0
 
 
 class VideoWriter:
@@ -50,10 +93,11 @@ class VideoWriter:
         self._proc: subprocess.Popen | None = None
         self._cv_writer: cv2.VideoWriter | None = None
 
-        if ffmpeg_available():
+        ffmpeg = find_ffmpeg()
+        if ffmpeg is not None:
             w, h = size
             cmd = [
-                "ffmpeg",
+                ffmpeg,
                 "-y",
                 "-loglevel",
                 "error",
@@ -88,7 +132,11 @@ class VideoWriter:
                 cmd += ["-map", "1:a:0?", "-c:a", "aac", "-b:a", "192k", "-shortest"]
             cmd.append(output_path)
             self._proc = subprocess.Popen(
-                cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                creationflags=_no_window_flags(),
             )
         else:
             logger.warning("ffmpeg not found: writing with OpenCV (mp4v, no audio)")

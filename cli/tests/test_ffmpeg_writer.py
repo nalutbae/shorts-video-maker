@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -10,7 +11,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.utils.ffmpeg_writer import VideoWriter, ffmpeg_available
 
 
-@pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not installed")
+@pytest.mark.skipif(
+    not ffmpeg_available() or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe not installed",
+)
 class TestVideoWriter:
     def test_writes_h264(self, tmp_path):
         out = tmp_path / "out.mp4"

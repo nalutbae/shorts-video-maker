@@ -26,9 +26,15 @@ import numpy as np
 
 from .camera_path import CameraConfig, CameraPlanner, interpolate_boxes, union_boxes
 from .dancer_selector import Dancer, DancerSelector, SelectorConfig, _group_by_frame
+from .progress import (
+    STAGE_RENDER,
+    STAGE_SELECT,
+    ProgressCallback,
+    report,
+)
 from .scene_analyzer import SceneAnalysis, SceneAnalyzer
 from .utils.ffmpeg_writer import VideoWriter
-from .utils.video_utils import load_video
+from .utils.video_utils import imwrite_unicode, load_video
 from .video_cropper import VideoCropper
 
 logger = logging.getLogger(__name__)
@@ -57,6 +63,24 @@ class RenderJob:
     @property
     def end(self) -> int:
         return self.start + len(self.crops) - 1
+
+
+@dataclass
+class PreparedVideo:
+    """Result of the analysis + selection steps, ready to be rendered.
+
+    Front-ends (e.g. the GUI) show ``preview_path`` and ``dancers`` to the
+    user, let them pick dancers, and then call
+    :meth:`MultiDancerProcessor.render_prepared`.
+    """
+
+    video_path: str
+    output_dir: Path
+    stem: str
+    analysis: SceneAnalysis
+    dancers: list[Dancer]
+    preview_path: str | None = None
+    summary_path: str | None = None
 
 
 class MultiDancerProcessor:
@@ -112,6 +136,7 @@ class MultiDancerProcessor:
         video_path: str,
         cache_path: str | Path | None = None,
         force: bool = False,
+        progress: ProgressCallback | None = None,
     ) -> SceneAnalysis:
         """Run (or load from cache) the detection/tracking pass."""
         if cache_path is not None and Path(cache_path).exists() and not force:
@@ -123,7 +148,7 @@ class MultiDancerProcessor:
                 logger.info("Analysis settings changed; re-analysing")
             except Exception as e:  # corrupt / old cache
                 logger.warning(f"Ignoring analysis cache {cache_path}: {e}")
-        analysis = self.analyzer.analyze(video_path)
+        analysis = self.analyzer.analyze(video_path, progress=progress)
         if cache_path is not None:
             analysis.save(cache_path)
             logger.info(f"Saved analysis cache: {cache_path}")
@@ -198,8 +223,14 @@ class MultiDancerProcessor:
         jobs: list[RenderJob],
         dancers: list[Dancer] | None = None,
         debug_video_path: str | None = None,
+        progress: ProgressCallback | None = None,
     ) -> dict[str, str]:
-        """Decode the source once and write all jobs."""
+        """Decode the source once and write all jobs.
+
+        Outputs are written as ``*.partial.mp4`` and renamed when complete.
+        If processing is cancelled (``ProcessingCancelled`` raised from
+        ``progress``) or fails, only those partial files are deleted.
+        """
         if not jobs:
             return {}
         out_size = (self.camera.output_width, self.camera.output_height)
@@ -215,7 +246,9 @@ class MultiDancerProcessor:
                 int(round(analysis.width * debug_scale)) // 2 * 2,
                 int(round(analysis.height * debug_scale)) // 2 * 2,
             )
-            debug_writer = VideoWriter(debug_video_path, fps, dsize, crf=23)
+            debug_writer = VideoWriter(
+                _partial_path(debug_video_path), fps, dsize, crf=23
+            )
         det_by_frame = _group_by_frame(analysis) if debug_writer else {}
         dancer_frames = (
             {d.dancer_id: dict(zip(d.frames.tolist(), d.bboxes)) for d in dancers}
@@ -224,8 +257,10 @@ class MultiDancerProcessor:
         )
 
         def open_writer(job: RenderJob) -> VideoWriter:
+            # Written under a temporary name and renamed when complete, so a
+            # cancelled run never destroys an earlier finished video.
             return VideoWriter(
-                job.path,
+                _partial_path(job.path),
                 fps,
                 out_size,
                 audio_source=video_path if self.include_audio else None,
@@ -261,6 +296,8 @@ class MultiDancerProcessor:
         reader = _FrameReader(video_path, first, last)
         pool = ThreadPoolExecutor(max_workers=len(jobs) + 1)
         t0 = time.time()
+        total = last - first + 1
+        completed = False
         try:
             for idx, frame in reader:
                 futures = []
@@ -274,11 +311,11 @@ class MultiDancerProcessor:
                 for fut in futures:
                     fut.result()
                 done = idx - first + 1
+                report(progress, STAGE_RENDER, done, total)
                 if done % 300 == 0:
                     rate = done / max(time.time() - t0, 1e-6)
-                    logger.info(
-                        f"Rendered {done}/{last - first + 1} frames ({rate:.1f} fps)"
-                    )
+                    logger.info(f"Rendered {done}/{total} frames ({rate:.1f} fps)")
+            completed = True
         finally:
             reader.close()
             pool.shutdown(wait=True)
@@ -287,6 +324,20 @@ class MultiDancerProcessor:
                     job.writer.release()
             if debug_writer is not None:
                 debug_writer.release()
+            writers = [j.writer for j in jobs if j.writer is not None]
+            if debug_writer is not None:
+                writers.append(debug_writer)
+            for w in writers:
+                tmp = Path(w.output_path)
+                if completed and w.frames_written > 0:
+                    tmp.replace(_final_path(tmp))
+                else:
+                    tmp.unlink(missing_ok=True)
+            if not completed:
+                logger.info(
+                    f"Removed {len(writers)} incomplete output file(s); "
+                    "existing results were left untouched"
+                )
 
         results = {}
         for job in jobs:
@@ -398,53 +449,76 @@ class MultiDancerProcessor:
         frame = cv2.resize(
             frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA
         )
-        cv2.imwrite(path, frame)
+        imwrite_unicode(path, frame)
         return path
 
     # ------------------------------------------------------------------- main
-    def process_video(
+    def set_selector_config(self, config: SelectorConfig) -> None:
+        """Change dancer selection settings (re-apply with select_dancers)."""
+        self.selector = DancerSelector(config)
+
+    def prepare(
         self,
         video_path: str,
-        output_dir: str = "output",
-        dancer_ids: list[int] | None = None,
+        output_dir: str | Path = "output",
         use_cache: bool = True,
         reanalyze: bool = False,
-        debug_video: bool = False,
-    ) -> dict[str, str]:
-        """Full pipeline. Returns {output name: path}.
+        progress: ProgressCallback | None = None,
+    ) -> PreparedVideo:
+        """Analysis + dancer selection (everything before rendering).
 
         Args:
             video_path: Input video.
             output_dir: Where outputs (and the analysis cache) go.
-            dancer_ids: Render only these dancers (ids are left-to-right on
-                stage, see the ``*_dancers.jpg`` preview). None = all.
             use_cache: Reuse/save the detection pass in ``output_dir/.cache``.
             reanalyze: Ignore an existing cache.
-            debug_video: Also write an overlay video showing all detections,
-                the selected dancers and their crop windows.
+            progress: Optional ``progress(stage, done, total)`` callback.
         """
         out = Path(output_dir)
         out.mkdir(parents=True, exist_ok=True)
         stem = Path(video_path).stem
         cache = out / ".cache" / f"{stem}.analysis.npz" if use_cache else None
+        analysis = self.analyze(video_path, cache, force=reanalyze, progress=progress)
+        prepared = PreparedVideo(
+            video_path=str(video_path),
+            output_dir=out,
+            stem=stem,
+            analysis=analysis,
+            dancers=[],
+        )
+        return self.select_dancers(prepared, progress=progress)
 
-        analysis = self.analyze(video_path, cache, force=reanalyze)
+    def select_dancers(
+        self,
+        prepared: PreparedVideo,
+        progress: ProgressCallback | None = None,
+    ) -> PreparedVideo:
+        """(Re-)run dancer selection with the current selector settings and
+        write the ``*_dancers.jpg`` preview and ``*_dancers.json`` summary.
+        Cheap: no detection is repeated."""
+        report(progress, STAGE_SELECT, 0, 1)
+        analysis = prepared.analysis
         dancers = self.selector.select(analysis)
+        prepared.dancers = dancers
+        prepared.preview_path = None
+        prepared.summary_path = None
         if not dancers:
             logger.warning("No dancers found")
-            return {}
-
-        preview = self.save_preview(
-            video_path, analysis, dancers, str(out / f"{stem}_dancers.jpg")
+            report(progress, STAGE_SELECT, 1, 1)
+            return prepared
+        out, stem = prepared.output_dir, prepared.stem
+        prepared.preview_path = self.save_preview(
+            prepared.video_path, analysis, dancers, str(out / f"{stem}_dancers.jpg")
         )
-        if preview:
-            logger.info(f"Dancer preview: {preview}")
+        if prepared.preview_path:
+            logger.info(f"Dancer preview: {prepared.preview_path}")
+        fps = analysis.fps or 30.0
         summary = [
             {
                 "dancer_id": d.dancer_id,
                 "score": round(d.score, 3),
-                "start_sec": round(d.start / analysis.fps, 2),
-                "end_sec": round(d.end / analysis.fps, 2),
+                "start_sec": round(d.start / fps, 2),
+                "end_sec": round(d.end / fps, 2),
                 "source_track_ids": d.source_track_ids,
                 **{
                     k: round(v, 3) if isinstance(v, float) else v
@@ -453,28 +527,98 @@ class MultiDancerProcessor:
             }
             for d in dancers
         ]
-        (out / f"{stem}_dancers.json").write_text(json.dumps(summary, indent=2))
+        summary_path = out / f"{stem}_dancers.json"
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        prepared.summary_path = str(summary_path)
+        report(progress, STAGE_SELECT, 1, 1)
+        return prepared
 
+    def render_prepared(
+        self,
+        prepared: PreparedVideo,
+        dancer_ids: list[int] | None = None,
+        debug_video: bool = False,
+        progress: ProgressCallback | None = None,
+    ) -> dict[str, str]:
+        """Render shorts for a prepared video.
+
+        Args:
+            prepared: Result of :meth:`prepare` / :meth:`select_dancers`.
+            dancer_ids: Render only these dancers (ids are left-to-right on
+                stage, see the ``*_dancers.jpg`` preview). None = all. The
+                group shot (if enabled) always frames every dancer.
+            debug_video: Also write an overlay video showing all detections,
+                the selected dancers and their crop windows.
+            progress: Optional ``progress(stage, done, total)`` callback.
+        """
+        dancers = prepared.dancers
+        if not dancers:
+            return {}
+        out, stem = prepared.output_dir, prepared.stem
         if dancer_ids is not None:
             unknown = set(dancer_ids) - {d.dancer_id for d in dancers}
             if unknown:
-                logger.warning(f"Unknown dancer id(s) {sorted(unknown)}; see {preview}")
+                logger.warning(
+                    f"Unknown dancer id(s) {sorted(unknown)}; "
+                    f"see {prepared.preview_path}"
+                )
             selected = [d for d in dancers if d.dancer_id in dancer_ids]
         else:
             selected = dancers
 
-        jobs = self.plan_jobs(analysis, selected, out, stem)
+        jobs = self.plan_jobs(prepared.analysis, selected, out, stem)
         if dancer_ids is not None:
-            # the group shot always frames everybody
             jobs = [j for j in jobs if j.name != "group"]
             if self.group_shot:
                 jobs += [
                     j
-                    for j in self.plan_jobs(analysis, dancers, out, stem)
+                    for j in self.plan_jobs(prepared.analysis, dancers, out, stem)
                     if j.name == "group"
                 ]
         debug_path = str(out / f"{stem}_debug.mp4") if debug_video else None
-        return self.render(video_path, analysis, jobs, dancers, debug_path)
+        return self.render(
+            prepared.video_path,
+            prepared.analysis,
+            jobs,
+            dancers,
+            debug_path,
+            progress=progress,
+        )
+
+    def process_video(
+        self,
+        video_path: str,
+        output_dir: str = "output",
+        dancer_ids: list[int] | None = None,
+        use_cache: bool = True,
+        reanalyze: bool = False,
+        debug_video: bool = False,
+        progress: ProgressCallback | None = None,
+    ) -> dict[str, str]:
+        """Full pipeline (prepare + render). Returns {output name: path}."""
+        prepared = self.prepare(
+            video_path, output_dir, use_cache, reanalyze, progress=progress
+        )
+        if not prepared.dancers:
+            return {}
+        return self.render_prepared(
+            prepared, dancer_ids, debug_video=debug_video, progress=progress
+        )
+
+
+PARTIAL_SUFFIX = ".partial.mp4"
+
+
+def _partial_path(path: str) -> str:
+    p = Path(path)
+    return str(p.with_name(p.stem + PARTIAL_SUFFIX))
+
+
+def _final_path(partial: Path) -> Path:
+    name = partial.name
+    if name.endswith(PARTIAL_SUFFIX):
+        name = name[: -len(PARTIAL_SUFFIX)] + ".mp4"
+    return partial.with_name(name)
 
 
 def det_iter(analysis: SceneAnalysis, frame_no: int) -> np.ndarray:

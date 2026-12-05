@@ -546,8 +546,14 @@ class DancerSelector:
         ranked = sorted(zip(cand_scores, cand_idx), reverse=True)
 
         if cfg.num_dancers is not None:
-            eligible = [i for _, i in ranked]
-            limit = cfg.num_dancers
+            # Build identities for every substantial track, not only the top
+            # N: fragments must be able to find their real owner even if that
+            # person is not exported. The top N are picked afterwards.
+            eligible = [i for _, i in ranked if stats[i]["coverage"] >= 0.05]
+            for _, i in ranked[: cfg.num_dancers]:
+                if i not in eligible:
+                    eligible.append(i)
+            limit = len(eligible)
         else:
             best = ranked[0][0]
             eligible = [
@@ -561,17 +567,18 @@ class DancerSelector:
         # Build identities in rank order: a strong track either continues an
         # existing dancer (same person, other time) or becomes a new dancer.
         cores: list[Track] = []
-        used = set()
+        members: list[list[int]] = []  # track indices forming each identity
         for i in eligible:
             owner = self._find_owner(cores, tracks[i], fps)
             if owner is not None:
                 cores[owner] = self._merge(cores[owner], tracks[i])
-                used.add(i)
+                members[owner].append(i)
             elif len(cores) < limit:
                 cores.append(tracks[i])
-                used.add(i)
+                members.append([i])
         # Remaining candidate fragments, longest first. They must show the
         # full body about as reliably as the dancers do.
+        used = {i for m in members for i in m}
         core_fb = min(
             (self._track_stats(c, analysis, flags)["full_body_ratio"] for c in cores),
             default=0.0,
@@ -582,13 +589,27 @@ class DancerSelector:
             owner = self._find_owner(cores, tracks[i], fps)
             if owner is not None:
                 cores[owner] = self._merge(cores[owner], tracks[i])
+                members[owner].append(i)
                 used.add(i)
-        dancer_tracks = cores
-        n_rejected = len(tracks) - len(used)
 
         # Final stats/scores after attaching fragments
-        final_stats = [self._track_stats(t, analysis, flags) for t in dancer_tracks]
+        final_stats = [self._track_stats(t, analysis, flags) for t in cores]
         final_scores = self._score(final_stats)
+        if cfg.num_dancers is not None and len(cores) > cfg.num_dancers:
+            keep = sorted(
+                range(len(cores)), key=lambda k: final_scores[k], reverse=True
+            )[: cfg.num_dancers]
+            logger.info(
+                f"Keeping the top {cfg.num_dancers} of {len(cores)} identities "
+                "(num_dancers)"
+            )
+            cores = [cores[k] for k in keep]
+            members = [members[k] for k in keep]
+            final_stats = [final_stats[k] for k in keep]
+            final_scores = [final_scores[k] for k in keep]
+        dancer_tracks = cores
+        n_rejected = len(tracks) - sum(len(m) for m in members)
+
         order = np.argsort(
             [
                 float(np.median((t.bboxes[:, 0] + t.bboxes[:, 2]) / 2))

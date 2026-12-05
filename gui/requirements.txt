@@ -1,0 +1,13 @@
+# Runtime dependencies of the GUI (the processing engine lives in ../cli/src).
+#
+# GPU (NVIDIA) users: install the CUDA build of PyTorch FIRST, e.g.
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+# then install this file. Without that step the CPU build is used (works, slower).
+PySide6>=6.6
+imageio-ffmpeg>=0.5     # bundled ffmpeg binary: H.264 output + audio without installing ffmpeg
+opencv-python>=4.8.0
+numpy>=1.24.0
+scipy>=1.10.0
+ultralytics>=8.3.0
+torch>=2.0.0
+lap>=0.5.12

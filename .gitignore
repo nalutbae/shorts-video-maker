@@ -47,3 +47,7 @@ output/
 .idea/
 
 agents.md
+# GUI build artefacts
+.venv-build/
+*.spec.bak
+runs/

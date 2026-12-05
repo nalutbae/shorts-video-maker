@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,8 +12,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.camera_path import CameraConfig
 from src.dance_pipeline import MultiDancerProcessor
 from src.dancer_selector import DancerSelector
-from src.utils.ffmpeg_writer import ffmpeg_available
+from src.utils.ffmpeg_writer import ffmpeg_available as _ffmpeg_available
 from tests.test_dancer_selector import SceneBuilder
+
+
+def ffmpeg_available() -> bool:
+    return _ffmpeg_available() and shutil.which("ffprobe") is not None
+
 
 W, H, N = 640, 360, 45
 
@@ -100,3 +106,50 @@ def test_dancer_output_follows_the_dancer(synthetic_video, tmp_path):
     # the orange (BGR 0,200,255) dancer dominates the centre of its own short
     centre = frame[150:250, 80:136].reshape(-1, 3).mean(axis=0)
     assert centre[2] > 150 and centre[0] < 100
+
+
+@pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not installed")
+def test_cancel_removes_partial_outputs(synthetic_video, tmp_path):
+    from src.progress import ProcessingCancelled
+
+    analysis = scene(synthetic_video)
+    proc = MultiDancerProcessor(
+        camera=CameraConfig(output_width=216, output_height=384),
+        include_audio=False,
+    )
+    dancers = DancerSelector().select(analysis)
+    jobs = proc.plan_jobs(analysis, dancers, tmp_path, "stage")
+    stages = []
+
+    def progress(stage, done, total):
+        stages.append(stage)
+        if done == 10:
+            raise ProcessingCancelled()
+
+    # a finished video from an earlier run must survive a cancelled re-run
+    earlier = tmp_path / "stage_dancer_0.mp4"
+    earlier.write_bytes(b"earlier result")
+    with pytest.raises(ProcessingCancelled):
+        proc.render(str(synthetic_video), analysis, jobs, progress=progress)
+    assert stages and set(stages) == {"render"}
+    assert earlier.read_bytes() == b"earlier result"
+    assert not list(tmp_path.glob("*.partial.mp4"))
+    assert not (tmp_path / "stage_dancer_1.mp4").exists()
+
+
+@pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not installed")
+def test_prepare_then_render_selected(synthetic_video, tmp_path, monkeypatch):
+    """prepare() -> select_dancers() -> render_prepared() as the GUI uses it."""
+    analysis = scene(synthetic_video)
+    proc = MultiDancerProcessor(
+        camera=CameraConfig(output_width=216, output_height=384),
+        group_shot=True,
+        include_audio=False,
+    )
+    monkeypatch.setattr(proc, "analyze", lambda *a, **k: analysis)
+    prepared = proc.prepare(str(synthetic_video), tmp_path)
+    assert [d.dancer_id for d in prepared.dancers] == [0, 1]
+    assert Path(prepared.preview_path).exists()
+    assert Path(prepared.summary_path).exists()
+    results = proc.render_prepared(prepared, dancer_ids=[1])
+    assert set(results) == {"dancer_1", "group"}
