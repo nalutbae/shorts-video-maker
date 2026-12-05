@@ -1,0 +1,318 @@
+<html>
+<head><meta charset="utf-8"><title>Shorts Video Maker User Guide</title></head>
+<body>
+<h1>Shorts Video Maker User Guide</h1>
+<p>This guide explains everything step by step, so you can follow it even if you have never edited a video.
+If this is your first time, chapters <b>1–5</b> are enough. Look up the rest when you need it.</p>
+
+<h3>Contents</h3>
+<ol>
+<li><a href="#intro">What does this program do?</a></li>
+<li><a href="#terms">A few words worth knowing</a></li>
+<li><a href="#shooting">Filming tips for good results</a></li>
+<li><a href="#screen">A tour of the window</a></li>
+<li><a href="#quickstart">Your first shorts (step by step)</a></li>
+<li><a href="#fix">When you don't like the result</a></li>
+<li><a href="#options">Every option in detail</a></li>
+<li><a href="#prefs">Preferences</a></li>
+<li><a href="#time">How long does it take? Making it faster</a></li>
+<li><a href="#upload">Uploading your videos</a></li>
+<li><a href="#watermark">About the watermark</a></li>
+<li><a href="#faq">Frequently asked questions</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+<li><a href="#files">Where files are saved</a></li>
+<li><a href="#license">License and contact</a></li>
+</ol>
+
+<h2><a name="intro"></a>1. What does this program do?</h2>
+<p>Give it a dance video filmed with the phone or camera held <b>sideways (landscape)</b>, and it makes a separate
+<b>vertical video</b> for each dancer — the kind that fills a phone screen, like YouTube Shorts, Instagram Reels or TikTok.</p>
+<ul>
+<li>The program finds the people in the video by itself and follows them while they dance.</li>
+<li>A virtual camera moves left and right with the dancer (panning) and zooms in or out when needed.</li>
+<li>The <b>whole body is always visible</b>, from head to toe.</li>
+<li>People are never stretched or squashed. If the shape doesn't fit, black bars are added at the top/bottom or sides.</li>
+<li>When several people dance together, you get one video per dancer and, if you like, a <b>group shot</b> with everyone.</li>
+<li>An audience in front of the stage is filtered out automatically.</li>
+<li>The music of the original video is kept.</li>
+</ul>
+<p>Example: a 3-minute performance with 3 dancers → three vertical videos <code>show_dancer_0.mp4</code>,
+<code>show_dancer_1.mp4</code>, <code>show_dancer_2.mp4</code> (plus <code>show_group.mp4</code> if selected).</p>
+<p>Everything happens <b>on your own computer</b>. Your videos are never sent over the internet.</p>
+
+<h2><a name="terms"></a>2. A few words worth knowing</h2>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Word</th><th>Meaning</th></tr>
+<tr><td><b>Video file</b></td><td>A file that contains a video. This program opens <code>.mp4</code>, <code>.mov</code>,
+<code>.m4v</code>, <code>.avi</code> and <code>.mkv</code> files. Phone videos are almost always <code>.mp4</code> or <code>.mov</code>.</td></tr>
+<tr><td><b>Landscape / vertical video</b></td><td>Wider than tall is landscape (horizontal); taller than wide is vertical.
+This program turns a landscape video into vertical videos.</td></tr>
+<tr><td><b>9:16 aspect ratio</b></td><td>9 wide by 16 tall. It fills a phone held upright and is the standard for Shorts, Reels and TikTok.</td></tr>
+<tr><td><b>Resolution</b></td><td>The number of dots (pixels) that make up the picture. 1080×1920 means 1080 across and 1920 down — a
+"Full HD vertical video". Bigger numbers are sharper but make bigger files. 4K is about 3840 across: very sharp.</td></tr>
+<tr><td><b>Frame / fps</b></td><td>A video is a fast series of pictures (frames). fps is how many per second (usually 30 or 60).</td></tr>
+<tr><td><b>Quality and file size</b></td><td>Videos are compressed when saved. More compression gives a smaller file but lower quality;
+less compression is sharper but bigger. The <b>Quality (CRF)</b> option sets this balance.</td></tr>
+<tr><td><b>Encoding</b></td><td>Compressing the finished video and saving it as a file.</td></tr>
+<tr><td><b>Analysis</b></td><td>The program looks at every moment of the video to find and follow the people. This is the longest step.</td></tr>
+<tr><td><b>Dancer / audience</b></td><td>Someone whose whole body is visible and who dances through the video is a <b>dancer</b>; people seen
+only as heads or upper bodies at the bottom of the picture are treated as <b>audience</b>.</td></tr>
+<tr><td><b>Panning / zoom</b></td><td>Panning is moving the camera sideways or up and down; zooming is moving in (closer) or out (wider).
+The program imitates this by cutting out part of the original picture instead of moving a real camera.</td></tr>
+<tr><td><b>GPU</b></td><td>The graphics processor. It makes analysis much faster. It is used automatically on Windows PCs with an
+NVIDIA graphics card and on Apple Silicon (M1 or later) Macs.</td></tr>
+<tr><td><b>Cache</b></td><td>A saved copy of an analysis. Open the same video again and the analysis loads instantly.</td></tr>
+<tr><td><b>Watermark</b></td><td>Small text shown on top of a video. This program shows a small, semi-transparent "nalutbae" in the
+bottom-left corner.</td></tr>
+</table>
+
+<h2><a name="shooting"></a>3. Filming tips for good results</h2>
+<p>However clever the program is, good results start with a good original video. These tips make much cleaner shorts.</p>
+<ul>
+<li><b>Film in landscape.</b> You can fit several people, and there is room to cut out each dancer.</li>
+<li><b>Keep the camera still.</b> A tripod or stand is best. Shaky hand-held footage stays shaky in the result.</li>
+<li><b>Get everyone from head to toe.</b> Feet that are cut off stay cut off. Leave space above heads for jumps.</li>
+<li><b>Use a high resolution.</b> Each vertical video is a cut-out of the original that gets enlarged, so 1080p (Full HD)
+or better, ideally 4K, is recommended. A small original can look blurry.</li>
+<li><b>Film in good light.</b> People are hard to find in the dark.</li>
+<li>Dancers in different coloured clothes are told apart more reliably when they swap places.</li>
+<li>A bit of audience at the bottom of the picture is fine — the program filters it out.</li>
+</ul>
+
+<h2><a name="screen"></a>4. A tour of the window</h2>
+<p>Settings are on the <b>left</b>; the preview and the action buttons are on the <b>right</b>.</p>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Where</th><th>Name</th><th>What it does</th></tr>
+<tr><td>Top left</td><td>Files</td><td>Choose the <b>input video</b> (the original) and the <b>output folder</b> (where results go).
+After choosing a video, its resolution, fps and length are shown underneath.</td></tr>
+<tr><td>Left</td><td>Four option tabs</td><td><b>Output · Camera</b>, <b>Dancer selection</b>, <b>Analysis</b>, <b>Legacy mode</b>.
+You don't need to change anything at first. Hover over any item to see an explanation.</td></tr>
+<tr><td>Bottom left</td><td>Restore defaults</td><td>Click it if you get lost after changing options. Everything goes back to the start.</td></tr>
+<tr><td>Top right</td><td>Preview</td><td>Shows one moment of the video. After analysis, the dancers found get coloured boxes and numbers.</td></tr>
+<tr><td>Middle right</td><td>Dancers</td><td>The list of dancers found. Only ticked dancers are turned into videos.</td></tr>
+<tr><td>Right</td><td>① Analyse · find dancers / ② Make shorts / Cancel</td><td>Start and stop work.</td></tr>
+<tr><td>Right</td><td>Progress bar</td><td>Shows what is happening, how far along it is and the time left.</td></tr>
+<tr><td>Bottom right</td><td>Results / Log</td><td>The <b>Results</b> tab lists the files made; the <b>Log</b> tab records what happened.
+If something goes wrong, the log usually tells you why.</td></tr>
+<tr><td>Top</td><td>Menus</td><td><b>File</b> (open a video, quit), <b>Settings</b> (preferences, language), <b>Help</b> (this guide, about).
+On macOS, Preferences and About are in the menu named after the app at the top of the screen.</td></tr>
+</table>
+
+<h2><a name="quickstart"></a>5. Your first shorts (step by step)</h2>
+
+<h3>Step 1 — Open a video</h3>
+<p>Use whichever way you like:</p>
+<ul>
+<li>Click <b>Browse…</b> next to Input video and choose the file.</li>
+<li><b>Drag</b> the video file from File Explorer (Windows) or Finder (macOS) onto the program window.</li>
+<li>Menu <b>File → Open video…</b> (shortcut Ctrl+O on Windows, ⌘O on macOS).</li>
+<li>macOS: drop the video on the app's Dock icon, or Control-click it in Finder → Open With → Shorts Video Maker.</li>
+</ul>
+<p>When the video opens, a frame appears in the preview and information like "1920×1080 · 29.97 fps · 3:12" is shown on the left.</p>
+
+<h3>Step 2 — Check the output folder</h3>
+<p>The output folder is set automatically to <b>a <code>shorts_output</code> folder next to the video</b>.
+To save somewhere else, click <b>Browse…</b> next to Output folder. To always collect results in one folder,
+set it in <a href="#prefs">Preferences</a>.</p>
+
+<h3>Step 3 — ① Analyse · find dancers</h3>
+<p>Click <b>① Analyse · find dancers</b>. The program watches the video from start to end and finds the people.</p>
+<ul>
+<li>The first time, "Preparing the model" is shown briefly.</li>
+<li>A progress bar and the <b>time left</b> are shown. Depending on the video and your computer this takes from a few minutes
+to tens of minutes (see <a href="#time">chapter 9</a>).</li>
+<li>You can use other programs while waiting. The computer is automatically kept from going to sleep.</li>
+<li>To stop, click <b>Cancel</b>.</li>
+</ul>
+<p>The analysis is saved, so opening the same video again takes only seconds.</p>
+
+<h3>Step 4 — Check the preview</h3>
+<p>When the analysis is finished, the preview shows:</p>
+<ul>
+<li><b>Coloured boxes with numbers</b>: the dancers found. Numbers go <b>from the left: 0, 1, 2…</b></li>
+<li><b>Grey boxes</b>: people judged not to be dancers and left out (audience, passers-by…).</li>
+</ul>
+<p>If the preview is small, click <b>Open preview image</b>. The <b>Dancers</b> list shows when each dancer appears,
+how much of the video they are on screen, and how often their full body is visible.</p>
+<p><b>If audience members became dancers or a dancer is missing</b>, see <a href="#fix">chapter 6</a>, then click
+<b>Re-apply selection</b>. The analysis is not repeated, so it is quick.</p>
+
+<h3>Step 5 — Choose the dancers</h3>
+<p><b>Tick</b> the dancers you want videos for. All are ticked at first. <b>Select all</b> and <b>Select none</b> help too.</p>
+<p>For a video with all dancers together, tick <b>Also make a group shot</b> on the <b>Output · Camera</b> tab.</p>
+
+<h3>Step 6 — ② Make shorts</h3>
+<p>Click <b>② Make shorts</b>. A vertical video is made for each ticked dancer.
+You can also click this button straight away without analysing; the analysis runs first and then every dancer is made.</p>
+
+<h3>Step 7 — Look at the results</h3>
+<p>When it's done, the <b>Results</b> tab at the bottom right lists the files.</p>
+<ul>
+<li><b>Double-click</b> a file to play it in your computer's video player.</li>
+<li><b>Open output folder</b> opens the folder with the files.</li>
+</ul>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>File name</th><th>Contents</th></tr>
+<tr><td><code>video_dancer_0.mp4</code>, <code>_dancer_1.mp4</code> …</td><td>Vertical video per dancer (same numbers as the preview)</td></tr>
+<tr><td><code>video_group.mp4</code></td><td>Vertical video with all dancers (if group shot was ticked)</td></tr>
+<tr><td><code>video_dancers.jpg</code></td><td>Preview picture with the dancer numbers</td></tr>
+<tr><td><code>video_dancers.json</code></td><td>Statistics per dancer (technical, you can ignore it)</td></tr>
+<tr><td><code>video_debug.mp4</code></td><td>Check video (if debug video was ticked)</td></tr>
+<tr><td><code>.cache</code> folder</td><td>Saved analyses. Safe to delete, but the video is analysed again next time.</td></tr>
+</table>
+<p>Making the same video again replaces files with the same name. To keep earlier results, rename them or move them elsewhere.
+If you <b>cancel</b>, only the unfinished files are deleted; earlier finished files are kept.</p>
+
+<h2><a name="fix"></a>6. When you don't like the result</h2>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Problem</th><th>Try this</th></tr>
+<tr><td>Audience members became dancers</td><td><b>Dancer selection</b> tab → <b>Stage area</b> → <b>Select area…</b>, then drag over the
+part of the stage where the dancers stand. If the audience is at the bottom, the <b>Exclude bottom 15%</b> button is quick.
+Or untick "Automatic" next to <b>Number of dancers</b> and enter the real number. Then click <b>Re-apply selection</b>.</td></tr>
+<tr><td>A dancer is missing</td><td>Lower the <b>Minimum screen time</b> (e.g. 20% → 10%) or enter the number of dancers, then
+<b>Re-apply selection</b>. If that doesn't help, raise the <b>Analysis resolution</b> on the <b>Analysis</b> tab (e.g. 1600) and analyse again.</td></tr>
+<tr><td>One person was split into two dancers</td><td>Enter the real number of dancers and re-apply the selection.</td></tr>
+<tr><td>The picture is too shaky or busy</td><td>On the <b>Output · Camera</b> tab, increase <b>Pan smoothing</b> (e.g. 0.25 → 0.6) and,
+in dynamic zoom, <b>Zoom smoothing</b>. Or switch the camera mode to <b>Follow</b>.</td></tr>
+<tr><td>The camera follows too slowly</td><td>Decrease Pan smoothing (e.g. 0.1).</td></tr>
+<tr><td>The person looks too small / too big</td><td>Adjust the <b>Margin ratio</b>: smaller makes the person bigger, larger shows more surroundings.
+In dynamic zoom mode, adjust the <b>Zoom factor</b>.</td></tr>
+<tr><td>There are black bars at the top/bottom</td><td>That's normal. To avoid squashing people, black bars are added when the original
+doesn't have enough picture to cut from. Filming with more room around the dancers reduces them.</td></tr>
+<tr><td>The picture is blurry</td><td>Lower the <b>Quality (CRF)</b> number (e.g. 18 → 15). A low-resolution original has limits.</td></tr>
+<tr><td>The files are too big</td><td>Raise the Quality (CRF) number (e.g. 23), or choose the 720×1280 output resolution.</td></tr>
+<tr><td>The video is shorter than the original</td><td>Only the part where each dancer appears is made. For the full length,
+tick <b>Full original length for every video</b>.</td></tr>
+<tr><td>There is no sound</td><td>Check that <b>Include the original audio</b> is ticked. If the original has no sound, neither does the result.</td></tr>
+</table>
+<p>Camera and quality settings (Output · Camera tab) can be changed without analysing again. Just click <b>② Make shorts</b> again.</p>
+
+<h2><a name="options"></a>7. Every option in detail</h2>
+<p>Every option starts with a sensible default. Change only what the result shows you need.</p>
+
+<h3>Output · Camera tab</h3>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Option</th><th>Description</th><th>Default</th></tr>
+<tr><td>Output resolution</td><td>Size of the vertical videos. 1080×1920 (Full HD) is recommended; 720×1280 is smaller and faster.
+"Custom" lets you enter any size.</td><td>1080×1920</td></tr>
+<tr><td>Camera mode — Follow</td><td>Frames the dancer to fit their body and follows them. Calm and steady. Recommended to start with.</td><td>selected</td></tr>
+<tr><td>Camera mode — Dynamic zoom</td><td>Zooms out for big movements (arms spread) and in for small ones. More lively, but more movement.</td><td></td></tr>
+<tr><td>Margin ratio</td><td>In Follow mode, how much wider than the person the picture is. 1.0 fits the body exactly; 1.4 adds 40%.</td><td>1.4</td></tr>
+<tr><td>Zoom factor</td><td>In dynamic zoom, the picture width as a multiple of the body width.</td><td>3.0</td></tr>
+<tr><td>Pan smoothing</td><td>How smoothly the camera follows sideways (seconds). Larger is calmer but reacts later.</td><td>0.25 s</td></tr>
+<tr><td>Zoom smoothing</td><td>How smoothly zoom changes (seconds).</td><td>0.5 s</td></tr>
+<tr><td>Also make a group shot</td><td>Adds one more vertical video showing all dancers together.</td><td>off</td></tr>
+<tr><td>Full original length for every video</td><td>Normally only the part where the dancer appears is made. With this on, every result is as long as the
+original, so videos line up when placed side by side in an editing program.</td><td>off</td></tr>
+<tr><td>Include the original audio</td><td>Puts the original music and sound into the results.</td><td>on</td></tr>
+<tr><td>Make a debug video</td><td>A check video showing how people were found and framed. Only for investigating problems.</td><td>off</td></tr>
+<tr><td>Quality (CRF)</td><td>Lower is sharper and bigger. 18 is hard to tell from the original; 23 is normal quality.</td><td>18</td></tr>
+<tr><td>Encoding speed</td><td>Slower settings make smaller files at the same quality but take longer. Usually no need to change.</td><td>veryfast</td></tr>
+</table>
+
+<h3>Dancer selection tab</h3>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Option</th><th>Description</th><th>Default</th></tr>
+<tr><td>Number of dancers</td><td>"Automatic" lets the program decide. Untick it and enter a number to make only that many dancers, highest score first.
+The surest fix when audience members get in or a person is split.</td><td>Automatic</td></tr>
+<tr><td>Minimum screen time</td><td>A person must be on screen for at least this share of the video to count as a dancer. Filters out passers-by.
+Used only in automatic mode.</td><td>20%</td></tr>
+<tr><td>Stage area</td><td>Mark the area where the dancers stand. People whose feet are outside it are ignored. Click <b>Select area…</b>
+and drag. <b>Clear</b> uses the whole picture again.</td><td>Whole picture</td></tr>
+</table>
+<p>After changing these settings, click <b>Re-apply selection</b>. No new analysis is needed.</p>
+
+<h3>Analysis tab</h3>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Option</th><th>Description</th><th>Default</th></tr>
+<tr><td>Detection model</td><td>The AI model that finds people. n is fast; s and m are more accurate but slower.
+The default model is included; others are downloaded automatically the first time they are used.</td><td>yolov8n-pose.pt</td></tr>
+<tr><td>Analysis resolution</td><td>Picture size used to find people. For videos where people look small (4K, filmed from far away) use 1280 or more.
+Higher is more accurate but slower.</td><td>1280</td></tr>
+<tr><td>Analysis interval</td><td>At 2, only every second frame is analysed — about twice as fast. Frames in between are calculated.
+Very fast dancing may be slightly less accurate.</td><td>1</td></tr>
+<tr><td>Use the analysis cache</td><td>Saves the analysis in <code>.cache</code> inside the output folder for next time.</td><td>on</td></tr>
+<tr><td>Ignore the cache and analyse again</td><td>Analyses from scratch even if a saved analysis exists. Applies to the next run only.</td><td>off</td></tr>
+</table>
+<p>Changing these settings requires a new analysis.</p>
+
+<h3>Legacy mode tab</h3>
+<p>The processing method of earlier versions. Use it only to compare with old results on single-person videos.
+It is not suited to several people or an audience and adds no audio. Leave it off for normal use.</p>
+
+<h2><a name="prefs"></a>8. Preferences</h2>
+<p>Menu <b>Settings → Preferences…</b> (macOS: app menu → Settings…, shortcut ⌘,) sets how the program behaves.</p>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Item</th><th>Description</th></tr>
+<tr><td>Language</td><td>한국어, English or 简体中文. The window switches to the new language right away. Also available in <b>Settings → Language</b>.</td></tr>
+<tr><td>Reopen the last video at startup</td><td>Opens the last video automatically when the program starts.</td></tr>
+<tr><td>Default output folder</td><td>Either "a shorts_output folder next to the video" or "always save to this folder".</td></tr>
+<tr><td>Open the output folder when the videos are done</td><td>Opens the results folder automatically at the end.</td></tr>
+<tr><td>Notify when a job ends</td><td>Plays a sound and flashes the taskbar (Windows) or Dock (macOS) icon. Handy while you do something else.</td></tr>
+<tr><td>Keep the computer from sleeping</td><td>Prevents long jobs from stopping because the computer fell asleep. The screen may still turn off.</td></tr>
+<tr><td>Open model folder / log and data folder</td><td>Opens the folders with model files and log files. A log file helps when you ask for support.</td></tr>
+</table>
+
+<h2><a name="time"></a>9. How long does it take? Making it faster</h2>
+<p><b>Analysis</b> takes the longest. Rough examples for a 3-minute 4K video:</p>
+<ul>
+<li>PC with an NVIDIA graphics card, or an Apple Silicon Mac: a few minutes to about 10 minutes</li>
+<li>PC using only the processor (no graphics card): tens of minutes</li>
+</ul>
+<p>Making the shorts (rendering) is usually faster than analysing. Making the same video again is much faster because the analysis is saved.</p>
+<p><b>To go faster</b>: analysis interval 2 / analysis resolution 960 (when people look big) / output resolution 720×1280 /
+tick only the dancers you need.</p>
+
+<h2><a name="upload"></a>10. Uploading your videos</h2>
+<p>The results are 1080×1920 (9:16) H.264 MP4 files, ready for YouTube Shorts, Instagram Reels and TikTok.
+To get them onto a phone, use a messenger, a cloud drive (Google Drive, iCloud…), a USB cable or AirDrop (Mac and iPhone).
+Each platform has its own length limit, so check its rules for long videos.</p>
+<p>Before publishing a video of other people, get their consent, and mind the music copyright.</p>
+
+<h2><a name="watermark"></a>11. About the watermark</h2>
+<p>Every short made shows a small, semi-transparent "nalutbae" in the <b>bottom-left corner</b>. It is small so it doesn't
+cover anyone, with a faint outline so it stays visible on bright backgrounds. It cannot be turned off inside the program.
+Debug videos and preview pictures don't have it.</p>
+
+<h2><a name="faq"></a>12. Frequently asked questions</h2>
+<p><b>Q. Do I need the internet?</b><br>
+A. No. The default model is included. If you choose another model (s, m) on the Analysis tab, it is downloaded once.</p>
+<p><b>Q. Are my videos sent anywhere?</b><br>A. No. Everything is processed on your computer.</p>
+<p><b>Q. Is the original video changed or deleted?</b><br>A. No. The original is only read; results are saved as new files in the output folder.</p>
+<p><b>Q. Can I use a video filmed vertically on a phone?</b><br>
+A. It opens, but there is almost no room to cut from an already vertical video. The program is made for landscape videos.</p>
+<p><b>Q. Does it work with just one dancer?</b><br>A. Yes. You get one vertical video.</p>
+<p><b>Q. How many dancers can it handle?</b><br>A. There is no fixed limit. If people look very small, raise the analysis resolution.</p>
+<p><b>Q. Can I use other programs while it works?</b><br>A. Yes, but both may be slower while the computer is busy.</p>
+<p><b>Q. What if I close the program during a job?</b><br>A. It asks whether to cancel. Cancelling deletes only the unfinished files.</p>
+
+<h2><a name="trouble"></a>13. Troubleshooting</h2>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th>Problem</th><th>Solution</th></tr>
+<tr><td>"Cannot open the video"</td><td>Check that the file plays in another player. If it does, move it to a folder with an English name and try again.</td></tr>
+<tr><td>"ffmpeg was not found" in the status bar</td><td>When running from source: <code>pip install imageio-ffmpeg</code>. The installed app already includes it. Without it, videos are saved without sound.</td></tr>
+<tr><td>An error window appeared</td><td>Copy the "details" of the error window and the <b>Log</b> tab. Send them to the developer with the log file from
+<b>Help → Open log/data folder</b> — it helps find the cause.</td></tr>
+<tr><td>The computer became very slow</td><td>Analysis uses a lot of computing power. Lower the analysis resolution or set the analysis interval to 2.</td></tr>
+<tr><td>macOS: "unidentified developer", the app won't open</td><td>Try to open it once, then click <b>Open Anyway</b> in <b>System Settings → Privacy &amp; Security</b>.</td></tr>
+<tr><td>Windows: "Windows protected your PC"</td><td>Click <b>More info → Run anyway</b>.</td></tr>
+<tr><td>The settings are a mess</td><td>Menu <b>Settings → Restore default processing options</b>; in Preferences, <b>Restore defaults</b>.</td></tr>
+</table>
+
+<h2><a name="files"></a>14. Where files are saved</h2>
+<table border="1" cellspacing="0" cellpadding="6">
+<tr><th></th><th>Windows</th><th>macOS</th></tr>
+<tr><td>Result videos</td><td colspan="2">Output folder (default: <code>shorts_output</code> next to the video)</td></tr>
+<tr><td>Saved analyses (cache)</td><td colspan="2"><code>.cache</code> inside the output folder</td></tr>
+<tr><td>Models, logs</td><td><code>%LOCALAPPDATA%\ShortsVideoMaker</code></td><td><code>~/Library/Application Support/ShortsVideoMaker</code></td></tr>
+</table>
+
+<h2><a name="license"></a>15. License and contact</h2>
+<p>This program is <b>free for anyone to use for non-commercial purposes</b>.
+For commercial use, please contact the developer.</p>
+<p>Developer: Do-young Seo (서도영)<br>
+GitHub: <a href="https://github.com/nalutbae">https://github.com/nalutbae</a><br>
+Email: <a href="mailto:nalutbae@gmail.com">nalutbae@gmail.com</a></p>
+<p><b>Help → About Shorts Video Maker</b> shows the version and the open-source components used.</p>
+</body>
+</html>

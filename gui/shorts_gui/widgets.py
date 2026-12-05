@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .i18n import tr
+
 Roi = tuple[float, float, float, float]
 
 
@@ -157,31 +159,33 @@ class RoiDialog(QDialog):
 
     def __init__(self, image: QImage, roi: Roi | None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("무대 영역 지정")
+        self.setWindowTitle(tr("무대 영역 지정"))
         self.resize(960, 640)
         self.canvas = RoiCanvas(self)
         self.canvas.set_image(image)
         self.canvas.set_roi(roi)
 
         help_text = QLabel(
-            "마우스로 드래그해서 <b>댄서가 서 있는 무대 영역</b>을 지정하세요. "
-            "발 위치(사람 박스의 아래쪽 중앙)가 이 영역 밖인 사람은 무시됩니다. "
-            "관객이 많은 영상에서는 무대 바닥선 바로 아래까지만 지정하면 효과적입니다."
+            tr(
+                "마우스로 드래그해서 <b>댄서가 서 있는 무대 영역</b>을 지정하세요. "
+                "발 위치(사람 박스의 아래쪽 중앙)가 이 영역 밖인 사람은 무시됩니다. "
+                "관객이 많은 영상에서는 무대 바닥선 바로 아래까지만 지정하면 효과적입니다."
+            )
         )
         help_text.setWordWrap(True)
         self.info = QLabel()
         self.canvas.roiChanged.connect(self._update_info)
 
-        preset = QPushButton("하단 15% 제외")
+        preset = QPushButton(tr("하단 15% 제외"))
         preset.clicked.connect(lambda: self._set((0.0, 0.0, 1.0, 0.85)))
-        clear = QPushButton("영역 해제 (전체 화면)")
+        clear = QPushButton(tr("영역 해제 (전체 화면)"))
         clear.clicked.connect(lambda: self._set(None))
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("확인")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("취소")
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("확인"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("취소"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
@@ -204,9 +208,9 @@ class RoiDialog(QDialog):
 
     def _update_info(self, roi: Roi | None) -> None:
         if roi is None:
-            self.info.setText("영역: 전체 화면")
+            self.info.setText(tr("영역: 전체 화면"))
         else:
-            self.info.setText("영역: " + ", ".join(f"{v:.2f}" for v in roi))
+            self.info.setText(tr("영역: {roi}", roi=", ".join(f"{v:.2f}" for v in roi)))
 
     def roi(self) -> Roi | None:
         return self.canvas.roi()

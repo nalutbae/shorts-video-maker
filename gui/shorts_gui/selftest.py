@@ -88,12 +88,40 @@ def _check_ffmpeg() -> str:
     return ffmpeg
 
 
+def _check_build_flags() -> str:
+    import numpy as np
+
+    from src.branding import default_watermark_text
+    from src.utils.watermark import Watermark
+
+    text = default_watermark_text()
+    if text is None:
+        return "watermark OFF (no-watermark build)"
+    frame = np.zeros((1920, 1080, 3), np.uint8)
+    if not Watermark(text, (1080, 1920)).apply(frame)[-120:, :400].any():
+        raise RuntimeError("watermark is enabled but was not drawn")
+    return f"watermark ON ({text!r})"
+
+
+def _check_guides() -> str:
+    from .paths import asset_path
+
+    missing = [
+        lang for lang in ("ko", "en", "zh") if not asset_path(f"help/guide_{lang}.html").is_file()
+    ]
+    if missing:
+        raise FileNotFoundError(f"user guide missing: {missing}")
+    return "user guides ko/en/zh"
+
+
 CHECKS: list[tuple[str, Callable[[], str]]] = [
     ("core", _check_core),
     ("tracker config", _check_tracker_cfg),
     ("model", _check_model),
     ("detection", _check_detection),
     ("ffmpeg", _check_ffmpeg),
+    ("guides", _check_guides),
+    ("build flags", _check_build_flags),
 ]
 
 

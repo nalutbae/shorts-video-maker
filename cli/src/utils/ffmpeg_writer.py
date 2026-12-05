@@ -25,6 +25,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .watermark import Watermark
+
 logger = logging.getLogger(__name__)
 
 
@@ -75,6 +77,8 @@ class VideoWriter:
         audio_start_sec: Offset into ``audio_source`` where this clip starts.
         crf: x264 quality (lower = better, 18 is visually lossless-ish).
         preset: x264 speed preset.
+        watermark: Text drawn small and semi-transparent in the bottom-left
+            corner of every frame (None = no watermark).
     """
 
     def __init__(
@@ -86,12 +90,14 @@ class VideoWriter:
         audio_start_sec: float = 0.0,
         crf: int = 18,
         preset: str = "veryfast",
+        watermark: str | None = None,
     ):
         self.output_path = output_path
         self.size = size
         self.frames_written = 0
         self._proc: subprocess.Popen | None = None
         self._cv_writer: cv2.VideoWriter | None = None
+        self._watermark = Watermark(watermark, size) if watermark else None
 
         ffmpeg = find_ffmpeg()
         if ffmpeg is not None:
@@ -149,6 +155,8 @@ class VideoWriter:
                 f"Frame size {frame.shape[1]}x{frame.shape[0]} does not match "
                 f"writer size {self.size[0]}x{self.size[1]}"
             )
+        if self._watermark is not None:
+            frame = self._watermark.apply(frame)
         if self._proc is not None:
             assert self._proc.stdin is not None
             self._proc.stdin.write(np.ascontiguousarray(frame).tobytes())

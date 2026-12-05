@@ -1,5 +1,8 @@
 # 쇼츠 비디오 메이커 — 데스크톱 앱 (Windows · macOS)
 
+개발자: 서도영 (Do-young Seo) · <https://github.com/nalutbae> · nalutbae@gmail.com ·
+비상업적 이용 무료 ([LICENSE](../LICENSE))
+
 가로로 찍은 춤 영상에서 **댄서별 세로 쇼츠(9:16)** 를 자동으로 만드는 데스크톱 프로그램입니다.
 Windows와 macOS(Apple Silicon)에서 같은 코드로 동작합니다.
 여러 명이 함께 추는 영상, 무대 앞에 관객이 많은 영상도 처리합니다.
@@ -15,8 +18,9 @@ Python이 없는 PC에 나눠 주려면 Python이 설치된 Windows PC에서 한
 
 ```bat
 cd gui
-build_windows.bat          :: CPU 버전
-build_windows.bat cuda     :: NVIDIA GPU 버전 (용량이 훨씬 큼, 처리 속도 빠름)
+build_windows.bat                  :: CPU 버전
+build_windows.bat cuda             :: NVIDIA GPU 버전 (용량이 훨씬 큼, 처리 속도 빠름)
+build_windows.bat nowatermark      :: 워터마크 없는 버전 (cuda와 함께 써도 됨)
 ```
 
 `gui\dist\ShortsVideoMaker\` 폴더 전체를 압축해서 배포하고, 받는 쪽은 안의
@@ -56,6 +60,7 @@ Python 3.9 이상과 Xcode 명령줄 도구(`xcode-select --install`)가 있는 
 ```bash
 cd gui
 ./build_macos.sh
+./build_macos.sh --no-watermark   # 워터마크 없는 버전 (DMG 이름 끝에 -nowatermark)
 # 특정 Python으로 빌드: PYTHON=/opt/homebrew/bin/python3.12 ./build_macos.sh
 ```
 
@@ -97,9 +102,35 @@ Finder에서 `gui/run_gui.command`를 더블클릭합니다(처음 한 번은 �
 
 - 영상 파일을 Dock의 앱 아이콘에 끌어 놓거나, Finder에서 영상 파일을 Control-클릭 →
   **다음으로 열기 → Shorts Video Maker**로 바로 열 수 있습니다.
-- 메뉴의 **정보**와 **종료(⌘Q)** 는 앱 메뉴(Shorts Video Maker)에 있고, 단축키는 Ctrl 대신 ⌘
-  입니다(⌘O: 영상 열기).
+- 메뉴의 **정보**, **설정…(⌘,)**, **종료(⌘Q)** 는 앱 메뉴(Shorts Video Maker)에 있고,
+  단축키는 Ctrl 대신 ⌘입니다(⌘O: 영상 열기).
 - 화면은 macOS 기본 모양을 따르고, 다크 모드도 시스템 설정을 따릅니다.
+
+## 워터마크
+
+만들어지는 모든 쇼츠 영상의 왼쪽 아래에 "nalutbae"가 작고 반투명하게 들어갑니다(디버그 영상과
+미리보기 사진에는 없음). 프로그램 안에는 이를 끄는 설정이 없고, **빌드할 때만** 뺄 수 있습니다.
+
+- macOS: `./build_macos.sh --no-watermark`
+- Windows: `build_windows.bat nowatermark` (또는 `--no-watermark`)
+
+빌드 스크립트가 PyInstaller에 `SHORTS_WATERMARK=0`을 넘기면, 빌드 설정이 `WATERMARK = False`가 든
+`shorts_build_flags` 모듈을 만들어 앱에 넣습니다. 이 모듈은 매 빌드마다 새로 만들어지므로 이전 빌드의
+선택이 남지 않습니다. 빌드 마지막의 자체 점검이 앱의 워터마크 상태(`watermark ON/OFF`)가 옵션과
+같은지 확인합니다. 소스에서 실행할 때는 항상 워터마크가 들어갑니다.
+
+## 언어 · 환경설정 · 도움말
+
+- **언어**: 한국어(기본), English, 简体中文. 메뉴 **설정 → 언어** 또는 **환경설정**에서 바꾸면 창이
+  바로 새 언어로 다시 그려집니다. 열어 둔 영상, 분석 결과, 결과 목록은 그대로 유지됩니다.
+- **환경설정**(메뉴 **설정 → 환경설정…**, macOS ⌘,): 언어, 시작할 때 마지막 영상 다시 열기, 기본
+  출력 폴더(영상 옆 `shorts_output` / 항상 지정한 폴더), 완료 후 출력 폴더 열기, 완료 알림(소리,
+  작업 표시줄·Dock 아이콘), 작업 중 잠자기 방지, 모델·로그 폴더 열기.
+- **사용 방법**(메뉴 **도움말 → 사용 방법**, F1): 영상에 익숙하지 않은 사람을 위한 상세 안내서. 용어
+  설명, 촬영 요령, 단계별 따라 하기, 모든 옵션 설명, 문제 해결, 자주 묻는 질문을 세 언어로 담았습니다
+  (`assets/help/guide_*.html`).
+- **정보**(메뉴 **도움말 → 쇼츠 비디오 메이커 정보**): 버전, 개발자(서도영, GitHub, 이메일),
+  라이선스(비상업적 이용 무료), 사용된 오픈 소스 구성 요소, 워터마크 상태.
 
 ## 사용 방법
 
@@ -191,6 +222,9 @@ python main.py                      # 실행
 | --- | --- |
 | `shorts_gui/main_window.py` | 메인 창: 분석 → 댄서 선택 → 렌더 흐름, 진행률, 결과 |
 | `shorts_gui/options_form.py` | 옵션 폼 ↔ `RunOptions` 대응 |
+| `shorts_gui/preferences.py` | 환경설정 값(`Preferences`)과 환경설정 창 |
+| `shorts_gui/dialogs.py` | 정보 창, 사용 방법 창 |
+| `shorts_gui/i18n.py`, `translations.py` | 화면 언어: `tr("한국어 문장")` → 영어/중국어 |
 | `shorts_gui/widgets.py` | 미리보기, 무대 영역(ROI) 지정 창 |
 | `shorts_gui/worker.py` | 백그라운드 작업 스레드, 취소, 로그 전달 |
 | `shorts_gui/paths.py` | `cli/src` 연결, 모델/데이터 폴더, 모델 다운로드 |
@@ -200,4 +234,11 @@ python main.py                      # 실행
 | `shorts_video_maker.spec` | PyInstaller 빌드 설정 (Windows `.exe` / macOS `.app` 공용) |
 | `build_windows.bat`, `build_macos.sh` | 플랫폼별 빌드 스크립트 |
 | `entitlements.plist` | macOS Developer ID 서명용 Hardened Runtime 예외 |
-| `assets/` | 앱 아이콘 (`make_icons.py`로 다시 생성: png, ico, icns) |
+| `assets/` | 앱 아이콘 (`make_icons.py`로 다시 생성: png, ico, icns), `help/` 사용 안내서 |
+
+### 화면 문구 추가 · 번역
+
+화면에 보이는 문구는 한국어로 쓰고 `tr()`로 감쌉니다. 값이 들어가면 `tr("댄서 {n}명", n=3)`처럼
+이름 있는 자리표시자를 씁니다. 그다음 `translations.py`의 `EN`과 `ZH`에 같은 문장을 추가하세요.
+`tests/test_i18n.py`가 빠진 번역, 자리표시자 불일치, `tr()`로 감싸지 않은 한국어 문구, 쓰이지 않는
+번역을 잡아냅니다. 사용 안내서를 고칠 때는 세 언어 파일의 장(`<a name>`) 구성을 똑같이 유지하세요.

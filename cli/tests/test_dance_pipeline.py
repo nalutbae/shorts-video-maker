@@ -153,3 +153,36 @@ def test_prepare_then_render_selected(synthetic_video, tmp_path, monkeypatch):
     assert Path(prepared.summary_path).exists()
     results = proc.render_prepared(prepared, dancer_ids=[1])
     assert set(results) == {"dancer_1", "group"}
+
+
+@pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not installed")
+def test_shorts_carry_the_watermark_and_debug_video_does_not(synthetic_video, tmp_path):
+    analysis = scene(synthetic_video)
+    dancers = DancerSelector().select(analysis)
+
+    def first_frames(watermark, folder):
+        proc = MultiDancerProcessor(
+            camera=CameraConfig(output_width=216, output_height=384),
+            include_audio=False,
+        )
+        proc.watermark = watermark
+        folder.mkdir()
+        jobs = proc.plan_jobs(analysis, dancers, folder, "stage")
+        debug = str(folder / "debug.mp4")
+        results = proc.render(str(synthetic_video), analysis, jobs, dancers, debug)
+        frames = []
+        for path in (results["dancer_0"], debug):
+            cap = cv2.VideoCapture(path)
+            ok, frame = cap.read()
+            cap.release()
+            assert ok
+            frames.append(frame.astype(int))
+        return frames
+
+    marked, debug_marked = first_frames("nalutbae", tmp_path / "on")
+    plain, debug_plain = first_frames(None, tmp_path / "off")
+    diff = np.abs(marked - plain).sum(axis=2)
+    # visible in the bottom-left corner, untouched elsewhere (beyond codec noise)
+    assert diff[-40:, :80].max() > 60
+    assert diff[:300, :].mean() < 2
+    assert np.abs(debug_marked - debug_plain).mean() < 1

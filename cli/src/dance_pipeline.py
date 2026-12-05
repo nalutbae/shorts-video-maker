@@ -24,6 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .branding import default_watermark_text
 from .camera_path import CameraConfig, CameraPlanner, interpolate_boxes, union_boxes
 from .dancer_selector import Dancer, DancerSelector, SelectorConfig, _group_by_frame
 from .progress import (
@@ -119,6 +120,8 @@ class MultiDancerProcessor:
         self.include_audio = include_audio
         self.crf = crf
         self.preset = preset
+        # build-time branding, not a user option (see src/branding.py)
+        self.watermark = default_watermark_text()
         self.cropper = VideoCropper(
             output_width=self.camera.output_width,
             output_height=self.camera.output_height,
@@ -267,6 +270,7 @@ class MultiDancerProcessor:
                 audio_start_sec=job.start / fps,
                 crf=self.crf,
                 preset=self.preset,
+                watermark=self.watermark,
             )
 
         def render_job(job: RenderJob, frame: np.ndarray, idx: int) -> None:

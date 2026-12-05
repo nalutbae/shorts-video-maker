@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build a standalone macOS app:  dist/Shorts Video Maker.app  (+ a .dmg)
 #
-# Usage:  ./build_macos.sh
+# Usage:  ./build_macos.sh                  (output videos carry the "nalutbae" watermark)
+#         ./build_macos.sh --no-watermark   (build without the watermark)
 #
 # Optional environment variables:
 #   PYTHON             Python 3.9+ to build with (default: python3)
@@ -15,10 +16,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+WATERMARK=1
+for arg in "$@"; do
+    case "$arg" in
+        --no-watermark) WATERMARK=0 ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
+    esac
+done
+
 APP_NAME="Shorts Video Maker"
 APP="dist/$APP_NAME.app"
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' shorts_gui/__init__.py)
-DMG="dist/ShortsVideoMaker-$VERSION-macOS-$(uname -m).dmg"
+SUFFIX=$([[ $WATERMARK == 0 ]] && echo "-nowatermark" || true)
+DMG="dist/ShortsVideoMaker-$VERSION-macOS-$(uname -m)$SUFFIX.dmg"
 
 fail() { echo; echo "Build FAILED: $*" >&2; exit 1; }
 
@@ -29,6 +40,16 @@ if [[ "$(uname -m)" != "arm64" ]]; then
 fi
 if [[ -n "${NOTARY_PROFILE:-}" && -z "${CODESIGN_IDENTITY:-}" ]]; then
     fail "NOTARY_PROFILE needs CODESIGN_IDENTITY (notarization requires a Developer ID)"
+fi
+
+# The build needs ~3 GB at its peak (bundle ~1 GB, DMG ~0.4 GB, PyInstaller work files),
+# more on the first run (Python packages ~2.5 GB). codesign fails with an
+# obscure "internal error" when the disk is full.
+FREE_MB=$(df -m . | awk 'NR==2 {print $4}')
+NEED_MB=3000
+[[ -x .venv-build/bin/python ]] || NEED_MB=6500
+if (( FREE_MB < NEED_MB )); then
+    fail "only ${FREE_MB} MB free on this disk; the build needs about ${NEED_MB} MB"
 fi
 
 # --- 1. build environment ---------------------------------------------------
@@ -56,15 +77,35 @@ fi
 
 # --- 3. bundle (PyInstaller signs every binary and the .app) ---------------------
 rm -rf "$APP" "$DMG"
-"$PY" -m PyInstaller --noconfirm --clean shorts_video_maker.spec || fail "PyInstaller"
+SHORTS_WATERMARK=$WATERMARK "$PY" -m PyInstaller --noconfirm --clean shorts_video_maker.spec \
+    || fail "PyInstaller"
 [[ -d "$APP" ]] || fail "$APP was not created"
+rm -rf dist/ShortsVideoMaker  # intermediate folder, fully contained in the .app
+# codesign sometimes fails with "internal error in Code Signing subsystem" on
+# the very large, freshly written torch libraries (the system is still
+# scanning them); PyInstaller then leaves the bundle unsigned. Retry.
+sign_bundle() {
+    local extra=()
+    [[ -n "${CODESIGN_IDENTITY:-}" ]] && extra=(--options runtime --timestamp)
+    codesign --sign "${CODESIGN_IDENTITY:--}" --force --all-architectures \
+        ${extra[@]+"${extra[@]}"} --entitlements entitlements.plist --deep "$APP"
+}
+for attempt in 1 2 3; do
+    codesign --verify --deep --strict "$APP" 2>/dev/null && break
+    echo "Bundle signature invalid - signing again (attempt $attempt)..."
+    sleep 5
+    sign_bundle || true
+done
 codesign --verify --deep --strict "$APP" || fail "code signature is invalid"
 
 # --- 4. self-test inside the bundle (model, tracker, YOLO, ffmpeg) -------------
 # Clean PATH: the bundled ffmpeg must be used, not a Homebrew one.
 SELFTEST_DIR=$(mktemp -d)
 env -i HOME="$HOME" PATH=/usr/bin:/bin SHORTS_APP_DATA="$SELFTEST_DIR" \
-    "$APP/Contents/MacOS/ShortsVideoMaker" --self-test || fail "self-test"
+    "$APP/Contents/MacOS/ShortsVideoMaker" --self-test | tee "$SELFTEST_DIR/out.txt" \
+    || fail "self-test"
+EXPECTED=$([[ $WATERMARK == 1 ]] && echo "watermark ON" || echo "watermark OFF")
+grep -q "$EXPECTED" "$SELFTEST_DIR/out.txt" || fail "bundle does not match the watermark option"
 rm -rf "$SELFTEST_DIR"
 
 # --- 5. notarization (optional) -----------------------------------------------
@@ -78,12 +119,18 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
 fi
 
 # --- 6. disk image ---------------------------------------------------------------
-STAGE=$(mktemp -d)
-ditto "$APP" "$STAGE/$APP_NAME.app"
+# The app is moved (not copied) into a staging folder on the same disk.
+STAGE="dist/dmg-stage"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+mv "$APP" "$STAGE/"
+trap 'mv "$STAGE/$APP_NAME.app" dist/ 2>/dev/null; rm -rf "$STAGE"' EXIT
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" \
     >/dev/null || fail "hdiutil"
+mv "$STAGE/$APP_NAME.app" dist/
 rm -rf "$STAGE"
+trap - EXIT
 if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
     codesign --sign "$CODESIGN_IDENTITY" --timestamp "$DMG"
     if [[ -n "${NOTARY_PROFILE:-}" ]]; then
@@ -96,6 +143,7 @@ echo
 echo "Build finished:"
 echo "  $APP"
 echo "  $DMG  ($(du -h "$DMG" | cut -f1))"
+echo "Watermark in output videos: $([[ $WATERMARK == 1 ]] && echo ON || echo OFF)"
 if [[ -z "${CODESIGN_IDENTITY:-}" ]]; then
     echo "Ad-hoc signed: on other Macs, open it once via System Settings >"
     echo "Privacy & Security > 'Open Anyway' (see README)."

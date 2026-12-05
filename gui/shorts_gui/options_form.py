@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .i18n import tr
 from .paths import ensure_core_importable
 
 ensure_core_importable()
@@ -85,10 +86,10 @@ class OptionsForm(QTabWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._roi = None
-        self.addTab(self._build_output_tab(), "출력 · 카메라")
-        self.addTab(self._build_selection_tab(), "댄서 선별")
-        self.addTab(self._build_analysis_tab(), "분석")
-        self.addTab(self._build_legacy_tab(), "레거시 모드")
+        self.addTab(self._build_output_tab(), tr("출력 · 카메라"))
+        self.addTab(self._build_selection_tab(), tr("댄서 선별"))
+        self.addTab(self._build_analysis_tab(), tr("분석"))
+        self.addTab(self._build_legacy_tab(), tr("레거시 모드"))
         self.set_options(RunOptions())
         self._connect_change_signals()
 
@@ -100,7 +101,7 @@ class OptionsForm(QTabWidget):
         self.resolution = QComboBox()
         for label, w, h in RESOLUTIONS:
             self.resolution.addItem(label, (w, h))
-        self.resolution.addItem("직접 입력", None)
+        self.resolution.addItem(tr("직접 입력"), None)
         self.width_spin = _spin(16, 4320, 2)
         self.height_spin = _spin(16, 7680, 2)
         size_row = QHBoxLayout()
@@ -111,16 +112,18 @@ class OptionsForm(QTabWidget):
         self.resolution.currentIndexChanged.connect(self._on_resolution_preset)
         self.width_spin.valueChanged.connect(self._sync_resolution_combo)
         self.height_spin.valueChanged.connect(self._sync_resolution_combo)
-        form.addRow("출력 해상도", size_row)
+        form.addRow(tr("출력 해상도"), size_row)
 
-        self.mode_follow = QRadioButton("따라가기 (몸 크기에 맞춤)")
-        self.mode_zoom = QRadioButton("다이내믹 줌 (동작 크기에 따라 줌인/아웃)")
+        self.mode_follow = QRadioButton(tr("따라가기 (몸 크기에 맞춤)"))
+        self.mode_zoom = QRadioButton(tr("다이내믹 줌 (동작 크기에 따라 줌인/아웃)"))
         self.mode_follow.setToolTip(
-            "사람의 키와 폭에 여백 비율을 곱한 크기로 화면을 잡습니다. (--disable-zoom)"
+            tr("사람의 키와 폭에 여백 비율을 곱한 크기로 화면을 잡습니다. (--disable-zoom)")
         )
         self.mode_zoom.setToolTip(
-            "사람의 몸 폭 × 줌 배율로 화면 폭을 정합니다. 팔을 펼치면 줌아웃, "
-            "모으면 줌인됩니다. (--enable-zoom)"
+            tr(
+                "사람의 몸 폭 × 줌 배율로 화면 폭을 정합니다. 팔을 펼치면 줌아웃, "
+                "모으면 줌인됩니다. (--enable-zoom)"
+            )
         )
         group = QButtonGroup(page)
         group.addButton(self.mode_follow)
@@ -128,47 +131,53 @@ class OptionsForm(QTabWidget):
         mode_box = QVBoxLayout()
         mode_box.addWidget(self.mode_follow)
         mode_box.addWidget(self.mode_zoom)
-        form.addRow("카메라 모드", mode_box)
+        form.addRow(tr("카메라 모드"), mode_box)
 
         self.padding_ratio = _tip(
             _dspin(1.0, 5.0, 0.1),
-            "따라가기 모드에서 사람 크기 대비 화면 크기. 1.0은 여백 없음, "
-            "클수록 여백이 많아집니다. (--padding-ratio)",
+            tr(
+                "따라가기 모드에서 사람 크기 대비 화면 크기. 1.0은 여백 없음, "
+                "클수록 여백이 많아집니다. (--padding-ratio)"
+            ),
         )
-        form.addRow("여백 비율", self.padding_ratio)
+        form.addRow(tr("여백 비율"), self.padding_ratio)
         self.zoom_factor = _tip(
             _dspin(1.0, 10.0, 0.1),
-            "다이내믹 줌 모드에서 몸 폭 대비 화면 폭 배율. (--zoom-factor)",
+            tr("다이내믹 줌 모드에서 몸 폭 대비 화면 폭 배율. (--zoom-factor)"),
         )
-        form.addRow("줌 배율", self.zoom_factor)
+        form.addRow(tr("줌 배율"), self.zoom_factor)
         self.smoothing = _tip(
-            _dspin(0.0, 3.0, 0.05, suffix=" 초"),
-            "카메라 이동(패닝)을 얼마나 부드럽게 할지. 클수록 차분합니다. (--smoothing)",
+            _dspin(0.0, 3.0, 0.05, suffix=tr(" 초")),
+            tr("카메라 이동(패닝)을 얼마나 부드럽게 할지. 클수록 차분합니다. (--smoothing)"),
         )
-        form.addRow("이동 부드러움", self.smoothing)
+        form.addRow(tr("이동 부드러움"), self.smoothing)
         self.zoom_smoothing = _tip(
-            _dspin(0.0, 5.0, 0.05, suffix=" 초"),
-            "줌 변화를 얼마나 부드럽게 할지. (--zoom-smoothing)",
+            _dspin(0.0, 5.0, 0.05, suffix=tr(" 초")),
+            tr("줌 변화를 얼마나 부드럽게 할지. (--zoom-smoothing)"),
         )
-        form.addRow("줌 부드러움", self.zoom_smoothing)
+        form.addRow(tr("줌 부드러움"), self.zoom_smoothing)
 
         self.group_shot = _tip(
-            QCheckBox("그룹샷도 만들기 (모든 댄서를 한 화면에)"),
-            "댄서 전체를 함께 담은 세로 영상을 추가로 만듭니다. (--group-shot)",
+            QCheckBox(tr("그룹샷도 만들기 (모든 댄서를 한 화면에)")),
+            tr("댄서 전체를 함께 담은 세로 영상을 추가로 만듭니다. (--group-shot)"),
         )
         self.full_length = _tip(
-            QCheckBox("모든 영상을 원본 전체 길이로 (편집용 동기화)"),
-            "각 댄서가 보이는 구간만이 아니라 원본 전체 길이로 출력합니다. "
-            "여러 영상을 나란히 편집할 때 싱크가 맞습니다. (--full-length)",
+            QCheckBox(tr("모든 영상을 원본 전체 길이로 (편집용 동기화)")),
+            tr(
+                "각 댄서가 보이는 구간만이 아니라 원본 전체 길이로 출력합니다. "
+                "여러 영상을 나란히 편집할 때 싱크가 맞습니다. (--full-length)"
+            ),
         )
         self.include_audio = _tip(
-            QCheckBox("원본 오디오 포함"),
-            "원본 영상의 음악을 결과 영상에 넣습니다. (해제 시 --no-audio)",
+            QCheckBox(tr("원본 오디오 포함")),
+            tr("원본 영상의 음악을 결과 영상에 넣습니다. (해제 시 --no-audio)"),
         )
         self.debug_video = _tip(
-            QCheckBox("디버그 영상 만들기 (검출 결과·카메라 영역 표시)"),
-            "모든 검출 결과와 각 댄서의 카메라 영역을 표시한 확인용 영상을 만듭니다. "
-            "(--debug-video)",
+            QCheckBox(tr("디버그 영상 만들기 (검출 결과·카메라 영역 표시)")),
+            tr(
+                "모든 검출 결과와 각 댄서의 카메라 영역을 표시한 확인용 영상을 만듭니다. "
+                "(--debug-video)"
+            ),
         )
         for w in (
             self.group_shot,
@@ -180,55 +189,63 @@ class OptionsForm(QTabWidget):
 
         self.crf = _tip(
             _spin(0, 51),
-            "H.264 화질. 낮을수록 고화질·대용량입니다. 18 ≈ 원본과 구분 어려움, "
-            "23 = 일반 화질. (--crf)",
+            tr(
+                "H.264 화질. 낮을수록 고화질·대용량입니다. 18 ≈ 원본과 구분 어려움, "
+                "23 = 일반 화질. (--crf)"
+            ),
         )
-        form.addRow("화질 (CRF)", self.crf)
+        form.addRow(tr("화질 (CRF)"), self.crf)
         self.preset = QComboBox()
         self.preset.addItems(X264_PRESETS)
-        self.preset.setToolTip("인코딩 속도. 느릴수록 같은 화질에서 파일이 작아집니다. (--preset)")
-        form.addRow("인코딩 속도", self.preset)
+        self.preset.setToolTip(
+            tr("인코딩 속도. 느릴수록 같은 화질에서 파일이 작아집니다. (--preset)")
+        )
+        form.addRow(tr("인코딩 속도"), self.preset)
         return page
 
     def _build_selection_tab(self) -> QWidget:
         page = QWidget()
         form = QFormLayout(page)
 
-        self.auto_dancers = QCheckBox("자동 감지")
-        self.auto_dancers.setToolTip("영상 전체를 보고 댄서 수를 자동으로 판단합니다.")
+        self.auto_dancers = QCheckBox(tr("자동 감지"))
+        self.auto_dancers.setToolTip(tr("영상 전체를 보고 댄서 수를 자동으로 판단합니다."))
         self.num_dancers = _tip(
-            _spin(1, 20, suffix=" 명"),
-            "점수가 높은 순으로 이 인원만 댄서로 출력합니다. (--num-dancers)",
+            _spin(1, 20, suffix=tr(" 명")),
+            tr("점수가 높은 순으로 이 인원만 댄서로 출력합니다. (--num-dancers)"),
         )
         self.auto_dancers.toggled.connect(lambda on: self.num_dancers.setEnabled(not on))
         row = QHBoxLayout()
         row.addWidget(self.auto_dancers)
         row.addWidget(self.num_dancers)
         row.addStretch(1)
-        form.addRow("댄서 수", row)
+        form.addRow(tr("댄서 수"), row)
 
         self.min_coverage = _tip(
             _spin(0, 100, 5, suffix=" %"),
-            "영상 길이 중 이 비율 이상 등장해야 댄서로 인정합니다. 잠깐 지나가는 "
-            "스태프 등을 걸러냅니다. 자동 감지일 때만 적용됩니다. (--min-coverage)",
+            tr(
+                "영상 길이 중 이 비율 이상 등장해야 댄서로 인정합니다. 잠깐 지나가는 "
+                "스태프 등을 걸러냅니다. 자동 감지일 때만 적용됩니다. (--min-coverage)"
+            ),
         )
-        form.addRow("최소 등장 비율", self.min_coverage)
+        form.addRow(tr("최소 등장 비율"), self.min_coverage)
 
         self.roi_label = QLabel()
-        self.roi_button = QPushButton("영역 지정…")
+        self.roi_button = QPushButton(tr("영역 지정…"))
         self.roi_button.clicked.connect(self.roiRequested)
-        self.roi_clear = QPushButton("해제")
+        self.roi_clear = QPushButton(tr("해제"))
         self.roi_clear.clicked.connect(lambda: self.set_roi(None))
         roi_row = QHBoxLayout()
         roi_row.addWidget(self.roi_label, 1)
         roi_row.addWidget(self.roi_button)
         roi_row.addWidget(self.roi_clear)
-        form.addRow("무대 영역", roi_row)
+        form.addRow(tr("무대 영역"), roi_row)
 
         note = QLabel(
-            "관객은 화면 아래쪽에 잘려 보이는 특징으로 자동 제외됩니다. 그래도 관객이 "
-            "섞이면 <b>무대 영역</b>을 지정하거나 <b>댄서 수</b>를 직접 정해 주세요.<br>"
-            "선별 설정은 분석을 다시 하지 않고 즉시 다시 적용할 수 있습니다."
+            tr(
+                "관객은 화면 아래쪽에 잘려 보이는 특징으로 자동 제외됩니다. 그래도 관객이 "
+                "섞이면 <b>무대 영역</b>을 지정하거나 <b>댄서 수</b>를 직접 정해 주세요.<br>"
+                "선별 설정은 분석을 다시 하지 않고 즉시 다시 적용할 수 있습니다."
+            )
         )
         note.setWordWrap(True)
         note.setStyleSheet("color: #777;")
@@ -242,38 +259,44 @@ class OptionsForm(QTabWidget):
         self.model.setEditable(True)
         self.model.addItems(POSE_MODELS)
         self.model.setToolTip(
-            "사람 검출용 YOLO 포즈 모델. n(빠름) < s < m(정확). 처음 사용 시 자동으로 "
-            "내려받습니다. (--model)"
+            tr(
+                "사람 검출용 YOLO 포즈 모델. n(빠름) < s < m(정확). 처음 사용 시 자동으로 "
+                "내려받습니다. (--model)"
+            )
         )
-        browse = QPushButton("파일…")
+        browse = QPushButton(tr("파일…"))
         browse.clicked.connect(self._browse_model)
         row = QHBoxLayout()
         row.addWidget(self.model, 1)
         row.addWidget(browse)
-        form.addRow("검출 모델", row)
+        form.addRow(tr("검출 모델"), row)
 
         self.imgsz = QComboBox()
         for v in (640, 960, 1280, 1600, 1920):
             self.imgsz.addItem(f"{v}", v)
         self.imgsz.setToolTip(
-            "검출 해상도. 4K처럼 사람이 작게 나오는 영상은 1280 이상을 권장합니다. (--imgsz)"
+            tr("검출 해상도. 4K처럼 사람이 작게 나오는 영상은 1280 이상을 권장합니다. (--imgsz)")
         )
-        form.addRow("분석 해상도", self.imgsz)
+        form.addRow(tr("분석 해상도"), self.imgsz)
         self.analysis_stride = _tip(
-            _spin(1, 10, suffix=" 프레임마다"),
-            "N 프레임마다 한 번만 분석해 속도를 높입니다. 사이 프레임은 보간됩니다. "
-            "(--analysis-stride)",
+            _spin(1, 10, suffix=tr(" 프레임마다")),
+            tr(
+                "N 프레임마다 한 번만 분석해 속도를 높입니다. 사이 프레임은 보간됩니다. "
+                "(--analysis-stride)"
+            ),
         )
-        form.addRow("분석 간격", self.analysis_stride)
+        form.addRow(tr("분석 간격"), self.analysis_stride)
         self.use_cache = _tip(
-            QCheckBox("분석 결과 캐시 사용"),
-            "출력 폴더의 .cache에 분석 결과를 저장해 두고, 같은 영상은 다시 분석하지 "
-            "않습니다. (해제 시 --no-cache)",
+            QCheckBox(tr("분석 결과 캐시 사용")),
+            tr(
+                "출력 폴더의 .cache에 분석 결과를 저장해 두고, 같은 영상은 다시 분석하지 "
+                "않습니다. (해제 시 --no-cache)"
+            ),
         )
         form.addRow(self.use_cache)
         self.reanalyze = _tip(
-            QCheckBox("캐시를 무시하고 다시 분석"),
-            "저장된 분석 결과가 있어도 처음부터 다시 검출합니다. (--reanalyze)",
+            QCheckBox(tr("캐시를 무시하고 다시 분석")),
+            tr("저장된 분석 결과가 있어도 처음부터 다시 검출합니다. (--reanalyze)"),
         )
         form.addRow(self.reanalyze)
         return page
@@ -281,70 +304,76 @@ class OptionsForm(QTabWidget):
     def _build_legacy_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        self.legacy = QCheckBox("레거시(단일 패스) 방식 사용")
+        self.legacy = QCheckBox(tr("레거시(단일 패스) 방식 사용"))
         self.legacy.setToolTip(
-            "이전 버전의 처리 방식입니다. 한 명이 나오는 영상 비교용으로 남겨 두었습니다. "
-            "(--legacy)"
+            tr(
+                "이전 버전의 처리 방식입니다. 한 명이 나오는 영상 비교용으로 남겨 두었습니다. "
+                "(--legacy)"
+            )
         )
         self.legacy.toggled.connect(self._on_legacy_toggled)
         layout.addWidget(self.legacy)
         note = QLabel(
-            "여러 명·관객이 있는 영상에는 기본(멀티 댄서) 방식을 권장합니다. "
-            "레거시 방식은 오디오를 넣지 않습니다."
+            tr(
+                "여러 명·관객이 있는 영상에는 기본(멀티 댄서) 방식을 권장합니다. "
+                "레거시 방식은 오디오를 넣지 않습니다."
+            )
         )
         note.setWordWrap(True)
         note.setStyleSheet("color: #777;")
         layout.addWidget(note)
 
-        self.legacy_box = QGroupBox("레거시 설정")
+        self.legacy_box = QGroupBox(tr("레거시 설정"))
         form = QFormLayout(self.legacy_box)
-        self.person_id_enabled = QCheckBox("특정 ID만")
-        self.person_id = _tip(_spin(0, 999), "이 ID의 사람만 처리합니다. (--person-id)")
+        self.person_id_enabled = QCheckBox(tr("특정 ID만"))
+        self.person_id = _tip(_spin(0, 999), tr("이 ID의 사람만 처리합니다. (--person-id)"))
         self.person_id_enabled.toggled.connect(self.person_id.setEnabled)
         row = QHBoxLayout()
         row.addWidget(self.person_id_enabled)
         row.addWidget(self.person_id)
         row.addStretch(1)
-        form.addRow("인물 ID", row)
-        self.confidence = _tip(_dspin(0.05, 1.0, 0.05), "검출 신뢰도 하한 (--confidence)")
-        form.addRow("검출 신뢰도", self.confidence)
-        self.max_persons = _tip(_spin(1, 50), "동시에 추적할 최대 인원 (--max-persons)")
-        form.addRow("최대 인원", self.max_persons)
+        form.addRow(tr("인물 ID"), row)
+        self.confidence = _tip(_dspin(0.05, 1.0, 0.05), tr("검출 신뢰도 하한 (--confidence)"))
+        form.addRow(tr("검출 신뢰도"), self.confidence)
+        self.max_persons = _tip(_spin(1, 50), tr("동시에 추적할 최대 인원 (--max-persons)"))
+        form.addRow(tr("최대 인원"), self.max_persons)
         self.iou_threshold = _tip(
-            _dspin(0.05, 1.0, 0.05), "겹친 검출을 하나로 볼 IoU 기준 (--iou-threshold)"
+            _dspin(0.05, 1.0, 0.05), tr("겹친 검출을 하나로 볼 IoU 기준 (--iou-threshold)")
         )
-        form.addRow("겹침 기준 (IoU)", self.iou_threshold)
-        self.frame_skip = _tip(_spin(0, 30), "N 프레임씩 건너뛰며 처리 (0 = 전부) (--frame-skip)")
-        form.addRow("프레임 건너뛰기", self.frame_skip)
+        form.addRow(tr("겹침 기준 (IoU)"), self.iou_threshold)
+        self.frame_skip = _tip(
+            _spin(0, 30), tr("N 프레임씩 건너뛰며 처리 (0 = 전부) (--frame-skip)")
+        )
+        form.addRow(tr("프레임 건너뛰기"), self.frame_skip)
         self.require_full_body = _tip(
-            QCheckBox("전신이 보이는 사람만 추적"), "(--require-full-body)"
+            QCheckBox(tr("전신이 보이는 사람만 추적")), "(--require-full-body)"
         )
         form.addRow(self.require_full_body)
         self.min_body_height_ratio = _tip(
             _dspin(0.05, 1.0, 0.05),
-            "전신 판단 기준: 화면 높이 대비 사람 키 비율 (--min-body-height-ratio)",
+            tr("전신 판단 기준: 화면 높이 대비 사람 키 비율 (--min-body-height-ratio)"),
         )
-        form.addRow("최소 키 비율", self.min_body_height_ratio)
+        form.addRow(tr("최소 키 비율"), self.min_body_height_ratio)
         self.active_track_window = _tip(
-            _spin(1, 1000, suffix=" 프레임"),
-            "사람이 안 보여도 추적을 유지할 프레임 수 (--active-track-window)",
+            _spin(1, 1000, suffix=tr(" 프레임")),
+            tr("사람이 안 보여도 추적을 유지할 프레임 수 (--active-track-window)"),
         )
-        form.addRow("추적 유지", self.active_track_window)
+        form.addRow(tr("추적 유지"), self.active_track_window)
         self.max_missed_frames = _tip(
-            _spin(1, 1000, suffix=" 프레임"),
-            "이 이상 놓치면 추적을 종료 (--max-missed-frames)",
+            _spin(1, 1000, suffix=tr(" 프레임")),
+            tr("이 이상 놓치면 추적을 종료 (--max-missed-frames)"),
         )
-        form.addRow("최대 미검출", self.max_missed_frames)
+        form.addRow(tr("최대 미검출"), self.max_missed_frames)
         self.cost_threshold = _tip(
             _dspin(0.0, 1000.0, 5.0, 1),
-            "추적 매칭 비용 기준. 클수록 느슨하게 매칭 (--cost-threshold)",
+            tr("추적 매칭 비용 기준. 클수록 느슨하게 매칭 (--cost-threshold)"),
         )
-        form.addRow("매칭 비용 기준", self.cost_threshold)
+        form.addRow(tr("매칭 비용 기준"), self.cost_threshold)
         self.legacy_model = QComboBox()
         self.legacy_model.setEditable(True)
         self.legacy_model.addItems(["yolov8n.pt", "yolov8s.pt"])
-        self.legacy_model.setToolTip("레거시 방식용 YOLO 검출 모델 (--legacy-model)")
-        form.addRow("검출 모델", self.legacy_model)
+        self.legacy_model.setToolTip(tr("레거시 방식용 YOLO 검출 모델 (--legacy-model)"))
+        form.addRow(tr("검출 모델"), self.legacy_model)
         layout.addWidget(self.legacy_box)
         layout.addStretch(1)
         return page
@@ -352,7 +381,7 @@ class OptionsForm(QTabWidget):
     # ----------------------------------------------------------- helpers
     def _browse_model(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "YOLO 포즈 모델 선택", "", "PyTorch 모델 (*.pt)"
+            self, tr("YOLO 포즈 모델 선택"), "", tr("PyTorch 모델 (*.pt)")
         )
         if path:
             self.model.setCurrentText(path)
@@ -389,7 +418,7 @@ class OptionsForm(QTabWidget):
 
     def set_roi(self, roi) -> None:
         self._roi = tuple(roi) if roi is not None else None
-        self.roi_label.setText("전체 화면" if self._roi is None else format_roi(self._roi))
+        self.roi_label.setText(tr("전체 화면") if self._roi is None else format_roi(self._roi))
         self.roi_clear.setEnabled(self._roi is not None)
         self.roiChanged.emit(self._roi)
         self.selectionSettingsChanged.emit()

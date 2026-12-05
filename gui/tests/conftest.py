@@ -48,3 +48,13 @@ def wait_until(qapp):
         return predicate()
 
     return _wait
+
+
+@pytest.fixture(autouse=True)
+def korean_ui():
+    """Every test starts (and ends) with the default Korean UI."""
+    from shorts_gui.i18n import set_language
+
+    set_language("ko")
+    yield
+    set_language("ko")

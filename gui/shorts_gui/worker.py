@@ -7,6 +7,7 @@ job is cancelled through :class:`src.progress.CancelToken`.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 import traceback
@@ -44,9 +45,10 @@ class JobThread(QThread):
     failed = Signal(str, str)
     cancelled = Signal()
 
-    def __init__(self, fn: JobFunction, parent: QObject | None = None):
+    def __init__(self, fn: JobFunction, parent: QObject | None = None, keep_awake: bool = True):
         super().__init__(parent)
         self._fn = fn
+        self._keep_awake = keep_awake
         self.token = CancelToken()
         self._last_emit = 0.0
         self._last_stage = ""
@@ -64,7 +66,7 @@ class JobThread(QThread):
 
     def run(self) -> None:  # noqa: D401 - Qt API
         try:
-            with keep_awake():
+            with keep_awake() if self._keep_awake else contextlib.nullcontext():
                 result = self._fn(self._progress)
         except ProcessingCancelled:
             self.cancelled.emit()

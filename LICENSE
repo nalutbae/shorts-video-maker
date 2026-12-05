@@ -1,0 +1,39 @@
+Shorts Video Maker — Non-Commercial License
+
+Copyright (c) 2026 서도영 (Do-young Seo)
+https://github.com/nalutbae · nalutbae@gmail.com
+
+1. Non-commercial use is free.
+   Anyone may use, copy and share this software free of charge for any
+   non-commercial purpose (personal, educational, hobby, non-profit and
+   research use).
+
+2. Commercial use needs permission.
+   Using this software for commercial purposes requires prior permission
+   from the copyright holder. Contact: nalutbae@gmail.com
+
+3. Notices.
+   Keep this license and the copyright notice with every copy.
+
+4. No warranty.
+   The software is provided "as is", without warranty of any kind. The
+   copyright holder is not liable for any claim, damages or other liability
+   arising from its use.
+
+Third-party components
+----------------------
+This software uses third-party open-source components that keep their own
+licenses, including Ultralytics YOLO (AGPL-3.0), PyTorch (BSD-3-Clause),
+Qt for Python / PySide6 (LGPL-3.0), OpenCV (Apache-2.0), FFmpeg (LGPL/GPL),
+NumPy and SciPy (BSD). Those licenses apply to those components, and their
+terms take precedence for them over this license.
+
+--------------------------------------------------------------------------
+한국어 요약
+
+- 상업적 목적이 아니라면 누구나 무료로 이 소프트웨어를 사용·복사·공유할 수
+  있습니다(개인, 교육, 취미, 비영리, 연구 목적).
+- 상업적으로 이용하려면 저작권자의 사전 허락이 필요합니다.
+  문의: nalutbae@gmail.com
+- 이 소프트웨어는 있는 그대로 제공되며 어떠한 보증도 하지 않습니다.
+- 함께 사용하는 오픈 소스 구성 요소에는 각자의 라이선스가 적용됩니다.

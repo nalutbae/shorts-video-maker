@@ -404,3 +404,227 @@ class TestPlatformIntegration:
             assert Path(os.getcwd()).resolve() == (tmp_path / "data").resolve()
         finally:
             os.chdir(tmp_path)
+
+
+class TestPreferences:
+    def test_save_load_round_trip(self, tmp_path):
+        from shorts_gui.preferences import OUTPUT_FIXED, Preferences
+
+        settings = QSettings(str(tmp_path / "p.ini"), QSettings.Format.IniFormat)
+        p = Preferences(
+            language="zh",
+            output_mode=OUTPUT_FIXED,
+            output_folder=str(tmp_path / "all"),
+            restore_last_video=False,
+            open_folder_when_done=True,
+            notify_when_done=False,
+            keep_awake=False,
+        )
+        p.save(settings)
+        again = QSettings(str(tmp_path / "p.ini"), QSettings.Format.IniFormat)
+        assert Preferences.load(again) == p
+
+    def test_defaults_and_bad_values(self, tmp_path):
+        from shorts_gui.preferences import Preferences
+
+        settings = QSettings(str(tmp_path / "p.ini"), QSettings.Format.IniFormat)
+        assert Preferences.load(settings) == Preferences()
+        assert Preferences().language == "ko"
+        settings.setValue("preferences/language", "xx")
+        settings.setValue("preferences/output_mode", "bogus")
+        p = Preferences.load(settings)
+        assert p.language == "ko" and p.output_mode == "beside_video"
+
+    def test_dialog_round_trip(self, qapp, tmp_path):
+        from shorts_gui.preferences import OUTPUT_FIXED, Preferences, PreferencesDialog
+
+        p = Preferences(
+            language="en",
+            output_mode=OUTPUT_FIXED,
+            output_folder=str(tmp_path),
+            open_folder_when_done=True,
+            keep_awake=False,
+        )
+        dlg = PreferencesDialog(p)
+        assert dlg.preferences() == p
+        dlg.mode_beside.setChecked(True)
+        assert dlg.preferences().output_mode == "beside_video"
+        # "fixed" without a folder falls back to beside-video
+        dlg.mode_fixed.setChecked(True)
+        dlg.output_folder.clear()
+        assert dlg.preferences().output_mode == "beside_video"
+
+    def test_default_output_dir(self, tmp_path):
+        from shorts_gui.preferences import OUTPUT_FIXED, Preferences
+
+        video = str(tmp_path / "a" / "v.mp4")
+        assert Preferences().default_output_dir(video) == str(tmp_path / "a" / "shorts_output")
+        fixed = Preferences(output_mode=OUTPUT_FIXED, output_folder=str(tmp_path / "all"))
+        assert fixed.default_output_dir(video) == str(tmp_path / "all")
+
+
+class TestWindowPreferences:
+    def test_output_folder_follows_the_video_until_changed_by_hand(self, qapp, tmp_path):
+        from shorts_gui.main_window import MainWindow
+
+        w = MainWindow(QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat))
+        try:
+            (tmp_path / "a").mkdir()
+            (tmp_path / "b").mkdir()
+            v1, v2 = tmp_path / "a" / "1.mp4", tmp_path / "b" / "2.mp4"
+            _synthetic_video(v1)
+            _synthetic_video(v2)
+            w.set_video(str(v1))
+            assert w.output_edit.text() == str(tmp_path / "a" / "shorts_output")
+            w.set_video(str(v2))  # follows the new video's folder
+            assert w.output_edit.text() == str(tmp_path / "b" / "shorts_output")
+            w.output_edit.setText(str(tmp_path / "mine"))  # chosen by hand: kept
+            w.set_video(str(v1))
+            assert w.output_edit.text() == str(tmp_path / "mine")
+        finally:
+            w.close()
+            w.deleteLater()
+
+    def test_fixed_output_folder_preference(self, qapp, tmp_path):
+        from shorts_gui.main_window import MainWindow
+        from shorts_gui.preferences import OUTPUT_FIXED, Preferences
+
+        settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+        Preferences(output_mode=OUTPUT_FIXED, output_folder=str(tmp_path / "all")).save(settings)
+        w = MainWindow(settings)
+        try:
+            video = tmp_path / "v.mp4"
+            _synthetic_video(video)
+            w.set_video(str(video))
+            assert w.output_edit.text() == str(tmp_path / "all")
+        finally:
+            w.close()
+            w.deleteLater()
+
+    def test_restore_last_video_can_be_turned_off(self, qapp, tmp_path, wait_until):
+        from shorts_gui.main_window import MainWindow
+        from shorts_gui.preferences import Preferences
+
+        settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+        video = tmp_path / "v.mp4"
+        _synthetic_video(video)
+        w = MainWindow(settings)
+        w.set_video(str(video))
+        w.close()
+        w.deleteLater()
+        again = MainWindow(settings)
+        assert again.video_edit.text() == str(video)
+        again.close()
+        again.deleteLater()
+        Preferences(restore_last_video=False).save(settings)
+        third = MainWindow(settings)
+        assert third.video_edit.text() == ""
+        third.close()
+        third.deleteLater()
+
+    def test_keep_awake_preference_reaches_the_job(self, window, wait_until):
+        window.prefs.keep_awake = False
+        window.analyze_btn.click()
+        assert window.job is not None and window.job._keep_awake is False
+        assert wait_until(lambda: window.job is None)
+
+    def test_open_folder_and_notify_after_render(self, window, wait_until, monkeypatch):
+        from shorts_gui import main_window
+
+        opened, beeps = [], []
+        monkeypatch.setattr(main_window, "_open_path", lambda p: opened.append(str(p)))
+        monkeypatch.setattr(main_window.QApplication, "beep", lambda: beeps.append(1))
+        window.prefs.open_folder_when_done = True
+        window.prefs.notify_when_done = True
+        if not ffmpeg_available():
+            pytest.skip("ffmpeg not installed")
+        window.render_btn.click()
+        assert wait_until(lambda: window.job is None, timeout=60)
+        assert window.results.count() >= 1
+        assert window.output_edit.text() in opened and beeps
+
+
+class TestLanguageSwitch:
+    def test_switch_rebuilds_window_in_new_language(self, qapp, tmp_path, wait_until, monkeypatch):
+        from shorts_gui import main_window
+        from shorts_gui.app import WindowManager, apply_language
+
+        video = tmp_path / "v.mp4"
+        _synthetic_video(video)
+        analysis = _synthetic_analysis(video)
+        monkeypatch.setattr(main_window, "resolve_model", lambda name: name)
+        monkeypatch.setattr(MultiDancerProcessor, "analyze", lambda self, *a, **k: analysis)
+        settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+        manager = WindowManager(qapp, settings)
+        try:
+            first = manager.open()
+            first.output_edit.setText(str(tmp_path / "out"))
+            first.set_video(str(video))
+            first.analyze_btn.click()
+            assert wait_until(lambda: first.job is None and first.prepared is not None)
+            first.dancer_list.item(0).setCheckState(Qt.CheckState.Unchecked)
+            assert first.analyze_btn.text() == "① 분석 · 댄서 찾기"
+
+            first.set_language("en")
+            second = manager.window
+            assert second is not first
+            assert second.analyze_btn.text() == "① Analyse · find dancers"
+            assert second.windowTitle().startswith("Shorts Video Maker")
+            # work in progress is carried over
+            assert second.video_edit.text() == str(video)
+            assert second.analysis_valid() and second.dancer_list.count() == 2
+            assert second.checked_dancer_ids() == [1]
+            assert second.preview.has_image()
+            qapp.processEvents()  # deferred restore must not reset anything
+            assert second.analysis_valid()
+            assert manager.window.prefs.language == "en"
+
+            second.set_language("zh")
+            assert manager.window.analyze_btn.text() == "① 分析 · 查找舞者"
+        finally:
+            apply_language(qapp, "ko")
+            manager.window.close()
+
+    def test_language_menu_is_disabled_while_a_job_runs(self, window, wait_until):
+        window.analyze_btn.click()
+        assert not window.language_menu.isEnabled()
+        assert wait_until(lambda: window.job is None)
+        assert window.language_menu.isEnabled()
+
+
+class TestAboutAndHelp:
+    @pytest.mark.parametrize("lang", ["ko", "en", "zh"])
+    def test_about_shows_version_developer_and_license(self, qapp, lang):
+        from shorts_gui import __version__, i18n
+        from shorts_gui.dialogs import AboutDialog
+
+        i18n.set_language(lang)
+        dlg = AboutDialog()
+        text = dlg.text.text()
+        assert __version__ in text
+        assert "서도영" in text and "Do-young Seo" in text
+        assert "https://github.com/nalutbae" in text
+        assert "mailto:nalutbae@gmail.com" in text
+        license_line = {"ko": "상업적 목적이 아니라면", "en": "non-commercial", "zh": "非商业"}
+        assert license_line[lang] in text
+
+    @pytest.mark.parametrize("lang", ["ko", "en", "zh"])
+    def test_help_shows_the_guide_in_the_ui_language(self, qapp, lang):
+        from shorts_gui import i18n
+        from shorts_gui.dialogs import HelpDialog
+
+        i18n.set_language(lang)
+        dlg = HelpDialog()
+        text = dlg.browser.toPlainText()
+        title = {"ko": "사용 방법", "en": "User Guide", "zh": "使用说明"}[lang]
+        assert title in text and len(text) > 5000
+
+    def test_menus(self, window):
+        titles = [a.text() for a in window.menuBar().actions()]
+        assert titles == ["파일(&F)", "설정(&S)", "도움말(&H)"]
+        roles = {a.menuRole() for m in window.menuBar().actions() for a in m.menu().actions()}
+        from PySide6.QtGui import QAction
+
+        assert QAction.MenuRole.PreferencesRole in roles
+        assert QAction.MenuRole.AboutRole in roles
+        assert QAction.MenuRole.QuitRole in roles

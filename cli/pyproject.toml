@@ -6,7 +6,9 @@ build-backend = "poetry.core.masonry.api"
 name = "shorts-video-maker"
 version = "0.1.0"
 description = "Automated vertical video shorts creation from input videos"
-authors = ["Your Name <your.email@example.com>"]
+authors = ["서도영 (Do-young Seo) <nalutbae@gmail.com>"]
+license = "Proprietary"  # free for non-commercial use, see ../LICENSE
+homepage = "https://github.com/nalutbae"
 readme = "README.md"
 packages = [{include = "src"}]
 include = ["src/config/*.yaml"]

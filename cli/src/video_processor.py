@@ -5,6 +5,7 @@ from __future__ import annotations
 import gc
 import logging
 
+from .branding import default_watermark_text
 from .person_tracker import PersonTracker
 from .progress import STAGE_LEGACY, ProgressCallback, report
 from .utils.ffmpeg_writer import VideoWriter
@@ -38,6 +39,7 @@ class VideoProcessor:
         self.confidence_threshold = confidence_threshold
         self.max_persons = max_persons
         self.frame_skip = frame_skip
+        self.watermark = default_watermark_text()  # build-time branding
 
         self.person_tracker = PersonTracker(
             model_path=model_path,
@@ -127,6 +129,7 @@ class VideoProcessor:
                             output_path,
                             video_info["fps"],
                             (self.output_width, self.output_height),
+                            watermark=self.watermark,
                         )
                         person_frame_counts[person_id] = 0
                         logger.info(
@@ -185,6 +188,7 @@ class VideoProcessor:
             output_path,
             video_info["fps"],
             (self.output_width, self.output_height),
+            watermark=self.watermark,
         )
 
         try:

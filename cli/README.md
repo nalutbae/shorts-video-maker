@@ -95,6 +95,12 @@ python scripts/process_video.py input.mp4 --model yolov8s-pose.pt --reanalyze
 
 The old single-pass processor is still available with `--legacy`.
 
+Every output short carries a small, semi-transparent "nalutbae" watermark in the
+bottom-left corner (debug videos and preview images do not). It is not a user
+option: distribution builds of the desktop app can leave it out with the build
+option `--no-watermark` (see [gui/README.md](../gui/README.md)). The switch is
+the generated `shorts_build_flags` module read by `src/branding.py`.
+
 ### How the multi-dancer pipeline works
 
 1. **Analysis** (`src/scene_analyzer.py`): YOLO-pose + ByteTrack over the whole
@@ -242,4 +248,6 @@ agree (`tests/test_app_options.py`, `../gui/tests/test_gui.py`).
 
 ## License
 
-MIT
+Free for non-commercial use; commercial use needs the developer's permission.
+See [LICENSE](../LICENSE). Developer: 서도영 (Do-young Seo),
+<https://github.com/nalutbae>, nalutbae@gmail.com

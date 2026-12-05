@@ -33,6 +33,18 @@ Desktop app (see [gui/README.md](gui/README.md)):
 | Windows | double-click `gui\run_gui.bat` | `gui\build_windows.bat` → `ShortsVideoMaker.exe` |
 | macOS (Apple Silicon) | double-click `gui/run_gui.command` | `gui/build_macos.sh` → `Shorts Video Maker.app` + `.dmg` |
 
+## Watermark
+
+Every short carries a small, semi-transparent "nalutbae" in the bottom-left
+corner. It is not a user option. Desktop builds made with
+`build_macos.sh --no-watermark` / `build_windows.bat nowatermark` leave it out.
+
+## License
+
+Free for non-commercial use; commercial use needs the developer's permission
+([LICENSE](LICENSE)). Developer: 서도영 (Do-young Seo) ·
+<https://github.com/nalutbae> · nalutbae@gmail.com
+
 ## Tests
 
 ```bash
