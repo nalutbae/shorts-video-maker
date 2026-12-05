@@ -224,3 +224,29 @@ class TestVideoCropper:
 
         assert result[0] > previous_crop[0]
         assert result[0] < current_crop[0]
+
+
+class TestRegionRendering:
+    def test_extract_region_inside_frame(self):
+        frame = np.random.randint(0, 255, (100, 200, 3), dtype=np.uint8)
+        region = VideoCropper.extract_region(frame, (10, 20, 30, 40))
+        assert region.shape == (40, 30, 3)
+        assert np.array_equal(region, frame[20:60, 10:40])
+
+    def test_extract_region_outside_frame_is_black_padded(self):
+        frame = np.full((100, 200, 3), 255, dtype=np.uint8)
+        region = VideoCropper.extract_region(frame, (-10, -20, 50, 60))
+        assert region.shape == (60, 50, 3)
+        assert region[:20].max() == 0  # above the frame
+        assert region[:, :10].max() == 0  # left of the frame
+        assert region[20:, 10:].min() == 255
+
+    def test_render_region_uniform_scale(self):
+        cropper = VideoCropper(output_width=1080, output_height=1920)
+        frame = np.full((2160, 3840, 3), 200, dtype=np.uint8)
+        # region wider than 9:16 -> letterbox top/bottom, no stretching
+        out = cropper.render_region(frame, (0, 0, 2000, 2000))
+        assert out.shape == (1920, 1080, 3)
+        assert out[0].max() == 0 and out[-1].max() == 0
+        filled_rows = np.flatnonzero(out[:, 540, 0] > 0)
+        assert len(filled_rows) == 1080  # 2000x2000 scaled by 0.54 -> 1080x1080

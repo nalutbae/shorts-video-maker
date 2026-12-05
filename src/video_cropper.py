@@ -130,10 +130,16 @@ class VideoCropper:
         scaled_width = int(crop_width * uniform_scale)
         scaled_height = int(crop_height * uniform_scale)
 
+        scaled_width = max(1, min(scaled_width, self.output_width))
+        scaled_height = max(1, min(scaled_height, self.output_height))
         resized_crop = cv2.resize(
             scaled_crop,
             (scaled_width, scaled_height),
-            interpolation=cv2.INTER_LINEAR,
+            # INTER_AREA avoids aliasing on strong downscaling (e.g. 4K group
+            # shots); for mild scaling INTER_LINEAR is sharp enough and faster
+            interpolation=(
+                cv2.INTER_AREA if uniform_scale < 0.6 else cv2.INTER_LINEAR
+            ),
         )
 
         canvas = np.zeros(
@@ -175,6 +181,35 @@ class VideoCropper:
         cropped = frame[crop_y : crop_y + crop_height, crop_x : crop_x + crop_width]
 
         return self.pad_to_output_size(cropped, crop_width, crop_height)
+
+    @staticmethod
+    def extract_region(
+        frame: np.ndarray, crop_region: tuple[int, int, int, int]
+    ) -> np.ndarray:
+        """Cut ``crop_region`` (x, y, w, h) out of ``frame``.
+
+        The region may extend past the frame edges; that part is filled with
+        black (padding instead of distortion). The returned array is always
+        exactly ``h x w`` so a single uniform scale can be applied afterwards.
+        """
+        x, y, w, h = (int(v) for v in crop_region)
+        fh, fw = frame.shape[:2]
+        sx1, sy1 = max(0, x), max(0, y)
+        sx2, sy2 = min(fw, x + w), min(fh, y + h)
+        if sx1 == x and sy1 == y and sx2 == x + w and sy2 == y + h:
+            return frame[y : y + h, x : x + w]
+        out = np.zeros((h, w, frame.shape[2]), dtype=frame.dtype)
+        if sx2 > sx1 and sy2 > sy1:
+            out[sy1 - y : sy2 - y, sx1 - x : sx2 - x] = frame[sy1:sy2, sx1:sx2]
+        return out
+
+    def render_region(
+        self, frame: np.ndarray, crop_region: tuple[int, int, int, int]
+    ) -> np.ndarray:
+        """Crop (with black padding outside the frame) and uniformly scale to
+        the output canvas."""
+        region = self.extract_region(frame, crop_region)
+        return self.pad_to_output_size(region, region.shape[1], region.shape[0])
 
     def process_frame(
         self,
