@@ -12,9 +12,11 @@ Windows와 macOS(Apple Silicon)에서 같은 코드로 동작합니다.
 
 ## 설치 · 실행 — Windows
 
-### 방법 1: 실행 파일(배포용) 만들기
+### 방법 1: 설치 파일(배포용) 만들기
 
-Python이 없는 PC에 나눠 주려면 Python이 설치된 Windows PC에서 한 번 빌드합니다.
+Python이 없는 PC에 나눠 줄 **설치 파일(setup.exe) 하나**를 만듭니다. Python 3.9 이상과
+[Inno Setup 6.3+](https://jrsoftware.org/isinfo.php)(`winget install JRSoftware.InnoSetup`)가
+설치된 Windows PC에서 한 번 빌드합니다.
 
 ```bat
 cd gui
@@ -23,9 +25,36 @@ build_windows.bat cuda             :: NVIDIA GPU 버전 (용량이 훨씬 큼, �
 build_windows.bat nowatermark      :: 워터마크 없는 버전 (cuda와 함께 써도 됨)
 ```
 
-`gui\dist\ShortsVideoMaker\` 폴더 전체를 압축해서 배포하고, 받는 쪽은 안의
-`ShortsVideoMaker.exe`를 실행하면 됩니다. ffmpeg와 기본 모델이 함께 들어 있어 따로 설치할
-것이 없습니다.
+결과: `gui\dist\ShortsVideoMaker-<버전>-windows-x64[-cuda][-nowatermark]-setup.exe`
+
+이 파일 하나만 전달하면 됩니다. 받는 쪽은 더블클릭해 설치하고 시작 메뉴(또는 바탕 화면)의
+"Shorts Video Maker"로 실행합니다.
+
+- 관리자 권한 없이 사용자 폴더(`%LOCALAPPDATA%\Programs\ShortsVideoMaker`)에 설치되며, 설치
+  화면에서 "모든 사용자용 설치"도 고를 수 있습니다. 설치 화면은 Windows 언어에 맞춰 한국어 등으로
+  나옵니다.
+- 사용권(LICENSE) 동의, 시작 메뉴·바탕 화면 바로 가기, 설치 후 바로 실행, [설정 → 앱]에서 제거가
+  지원됩니다. 새 버전 설치 파일을 실행하면 기존 설치가 업데이트됩니다.
+- ffmpeg와 기본 모델이 함께 들어 있어 따로 설치할 것이 없습니다. 설치 폴더에 사용자 안내
+  `README.txt`(`packaging\windows\README.txt`)도 들어갑니다.
+- 코드 서명을 하지 않은 설치 파일이라 처음 실행할 때 SmartScreen 경고가 나오며,
+  [추가 정보 → 실행]으로 열 수 있습니다.
+- CUDA 버전은 설치 파일 하나에 담기에는 너무 커서 `-setup.exe`와 `-setup-1.bin` 등이 함께
+  만들어집니다. 같은 폴더에 두고 함께 전달하세요.
+- 설치 프로그램 설정: `packaging\windows\installer.iss`. 빌드용 Python은 `set PYTHON=...`,
+  Inno Setup 위치는 `set ISCC=...\ISCC.exe`로 지정할 수 있습니다.
+
+### 방법 1-1: Windows PC 없이 GitHub Actions로 빌드
+
+`.github/workflows/build-windows.yml`이 GitHub의 Windows 서버에서 같은 빌드를 하고, 만든 설치
+파일로 조용히 설치 → 셀프 테스트 → 제거까지 검사합니다.
+
+- 저장소의 **Actions → Build Windows app → Run workflow**에서 워터마크/CUDA 여부를 고르고 실행
+  (명령줄: `gh workflow run build-windows.yml -f watermark=true -f cuda=false`)
+  → 완료 후 실행 결과 페이지의 **Artifacts**에서 받습니다(30일 보관, GitHub이 ZIP으로 묶어
+  주므로 풀면 setup.exe가 나옴).
+- `v0.2.0` 같은 태그를 push하면 워터마크 있는 CPU 버전 setup.exe가 GitHub Release에 그대로
+  첨부되어, 사용자에게 Release 링크만 주면 됩니다.
 
 ### 방법 2: 소스에서 바로 실행
 

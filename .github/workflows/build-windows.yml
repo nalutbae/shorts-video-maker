@@ -1,0 +1,85 @@
+# Builds the Windows installer (setup.exe) to hand to users.
+# Run it from the Actions tab ("Run workflow") or by pushing a tag like v0.2.0
+# (tags also attach the installer to a GitHub release).
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+    inputs:
+      watermark:
+        description: 'Output videos carry the "nalutbae" watermark'
+        type: boolean
+        default: true
+      cuda:
+        description: "NVIDIA GPU build (much larger download)"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build (tests, PyInstaller, self-test, installer)
+        shell: cmd
+        working-directory: gui
+        env:
+          WATERMARK: ${{ github.event_name != 'workflow_dispatch' || inputs.watermark }}
+          CUDA: ${{ github.event_name == 'workflow_dispatch' && inputs.cuda }}
+        run: |
+          set PYTHON=%pythonLocation%\python.exe
+          set ARGS=
+          if "%CUDA%"=="true" set ARGS=cuda
+          if "%WATERMARK%"=="false" set ARGS=%ARGS% nowatermark
+          call build_windows.bat %ARGS%
+
+      - name: Test the installer (silent install, self-test, uninstall)
+        shell: pwsh
+        working-directory: gui/dist
+        run: |
+          $setup = Get-ChildItem *-setup.exe | Select-Object -First 1
+          $dir = "$env:RUNNER_TEMP\ShortsVideoMaker"
+          $p = Start-Process $setup.FullName -Wait -PassThru -ArgumentList `
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=`"$dir`""
+          if ($p.ExitCode -ne 0) { throw "setup failed: $($p.ExitCode)" }
+          $env:SHORTS_APP_DATA = "$env:RUNNER_TEMP\selftest-data"
+          $p = Start-Process "$dir\ShortsVideoMaker.exe" -Wait -PassThru -ArgumentList "--self-test"
+          Get-Content "$env:SHORTS_APP_DATA\self_test.txt"
+          if ($p.ExitCode -ne 0) { throw "self-test of the installed app failed" }
+          $p = Start-Process "$dir\unins000.exe" -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShortsVideoMaker-windows
+          path: |
+            gui/dist/*-setup.exe
+            gui/dist/*-setup-*.bin
+          compression-level: 0
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            gui/dist/*-setup.exe
+            gui/dist/*-setup-*.bin

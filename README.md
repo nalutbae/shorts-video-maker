@@ -30,7 +30,7 @@ Desktop app (see [gui/README.md](gui/README.md)):
 
 | | Run from source | Build a standalone app |
 | --- | --- | --- |
-| Windows | double-click `gui\run_gui.bat` | `gui\build_windows.bat` → `ShortsVideoMaker.exe` |
+| Windows | double-click `gui\run_gui.bat` | `gui\build_windows.bat` → installer `ShortsVideoMaker-<ver>-windows-x64-setup.exe` (or GitHub Actions "Build Windows app") |
 | macOS (Apple Silicon) | double-click `gui/run_gui.command` | `gui/build_macos.sh` → `Shorts Video Maker.app` + `.dmg` |
 
 ## Watermark
